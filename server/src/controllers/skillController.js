@@ -3,7 +3,9 @@ const SkillProfile = require('../models/SkillProfile');
 const SkillGapReport = require('../models/SkillGapReport');
 const StudentProfile = require('../models/StudentProfile');
 const LearningRoadmap = require('../models/LearningRoadmap');
+const CareerPath = require('../models/CareerPath');
 const { calculateSkillGapAnalysis } = require('../services/gapAnalysisEngine');
+const { analyzeResumeAgainstCareer } = require('../services/resumeAnalysisEngine');
 
 // @desc    Get logged in student's assessed skills profile
 // @route   GET /api/skills/profile
@@ -51,6 +53,70 @@ const getStudentGapAnalysis = async (req, res, next) => {
       success: true,
       hasSelectedCareer: true,
       data: gapReport,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Analyze student resume against selected career path for skill gaps & ATS match
+// @route   POST /api/skills/analyze-resume
+// @access  Private
+const analyzeStudentResume = async (req, res, next) => {
+  try {
+    const { resumeText } = req.body;
+
+    if (!resumeText || resumeText.trim().length < 20) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide valid resume text or upload a resume file with at least 20 characters.',
+      });
+    }
+
+    const studentProfile = await StudentProfile.findOne({ student: req.user._id });
+
+    if (!studentProfile || !studentProfile.targetCareer) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please select a target career goal first before analyzing your resume.',
+      });
+    }
+
+    const careerPath = await CareerPath.findById(studentProfile.targetCareer);
+    if (!careerPath) {
+      return res.status(404).json({
+        success: false,
+        message: 'Selected career path not found.',
+      });
+    }
+
+    const apiKey = process.env.GEMINI_API_KEY;
+    const analysis = await analyzeResumeAgainstCareer(resumeText, careerPath, apiKey);
+
+    // Save latest analysis on student profile
+    studentProfile.latestResumeAnalysis = analysis;
+    await studentProfile.save();
+
+    res.status(200).json({
+      success: true,
+      message: `Resume analyzed successfully for ${careerPath.title}! ATS Match Score: ${analysis.atsScore}%.`,
+      data: analysis,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Get latest saved resume analysis
+// @route   GET /api/skills/resume-analysis
+// @access  Private
+const getLatestResumeAnalysis = async (req, res, next) => {
+  try {
+    const studentProfile = await StudentProfile.findOne({ student: req.user._id });
+
+    res.status(200).json({
+      success: true,
+      data: studentProfile?.latestResumeAnalysis || null,
     });
   } catch (error) {
     next(error);
@@ -159,5 +225,11 @@ const getPredictiveInsights = async (req, res, next) => {
   }
 };
 
-module.exports = { getStudentSkillProfile, getStudentGapAnalysis, getPredictiveInsights };
+module.exports = {
+  getStudentSkillProfile,
+  getStudentGapAnalysis,
+  getPredictiveInsights,
+  analyzeStudentResume,
+  getLatestResumeAnalysis,
+};
 

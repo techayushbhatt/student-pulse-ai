@@ -73,6 +73,8 @@ export const skillService = {
   getProfile: () => api.get('/skills/profile'),
   getGapAnalysis: () => api.get('/skills/gap-analysis'),
   getPredictiveInsights: () => api.get('/skills/predictive-insights'),
+  analyzeResume: (resumeText) => api.post('/skills/analyze-resume', { resumeText }),
+  getResumeAnalysis: () => api.get('/skills/resume-analysis'),
 };
 
 // Roadmap Service

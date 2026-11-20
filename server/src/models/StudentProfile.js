@@ -53,6 +53,18 @@ const studentProfileSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    latestResumeAnalysis: {
+      atsScore: { type: Number, default: 0 },
+      matchTier: { type: String, default: '' },
+      targetRole: { type: String, default: '' },
+      wordCount: { type: Number, default: 0 },
+      matchedSkills: [String],
+      missingSkills: [mongoose.Schema.Types.Mixed],
+      bonusSkills: [String],
+      recommendations: [String],
+      aiCritique: { type: String, default: '' },
+      analyzedAt: { type: Date, default: null },
+    },
   },
   {
     timestamps: true,

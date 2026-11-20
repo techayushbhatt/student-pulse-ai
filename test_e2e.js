@@ -182,6 +182,15 @@ const runTests = async () => {
       `Dashboard Overview Consolidated Metrics (Score: ${dashRes.body.data.careerReadinessScore}%)`
     );
 
+    // 16. AI Resume Skill Gap & ATS Match Analysis
+    const resumeRes = await request('POST', '/api/skills/analyze-resume', {
+      resumeText: 'Harsh Shukla - MCA Graduate. Skills: JavaScript, React, HTML, CSS, Git, REST APIs. Built full-stack portals.',
+    }, token);
+    assert(
+      resumeRes.status === 200 && resumeRes.body.data.atsScore !== undefined,
+      `AI Resume Skill Gap & ATS Match Score: ${resumeRes.body.data.atsScore}% (${resumeRes.body.data.matchTier})`
+    );
+
     console.log('\n========================================================');
     console.log(`🏁 Test Results: ${passed} PASSED | ${failed} FAILED`);
     console.log('========================================================\n');

@@ -1,0 +1,16 @@
+{
+  "name": "studentplus_ai",
+  "version": "1.0.0",
+  "description": "> **Bridging the Student Career-Readiness Gap with AI-Powered Skill Profiling & Roadmaps**   > *MCA MSE-1 Project-Based Learning Academic Major Project*   > *Industry Track Initiative in association with SmartBridge*",
+  "main": "test_e2e.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs"
+}
