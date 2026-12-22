@@ -1,75 +1,31 @@
 const CareerPath = require('../models/CareerPath');
 const LearningRoadmap = require('../models/LearningRoadmap');
 const { calculateSkillGapAnalysis } = require('./gapAnalysisEngine');
-
-/**
- * Resource database mapped by skill
- */
-const skillResourceLibrary = {
-  javascript: {
-    foundation: { title: 'MDN JavaScript Guide & Modern ES6+', url: 'https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide', type: 'Documentation' },
-    handsOn: { title: 'JavaScript.info: Deep Dive into Closures & Event Loop', url: 'https://javascript.info/', type: 'Course' },
-    project: { title: 'Build a Full-Featured Interactive Task Planner with Vanilla JS', url: 'https://github.com/topics/javascript-project', type: 'Project' },
-  },
-  react: {
-    foundation: { title: 'Official React Documentation: Describing the UI & Managing State', url: 'https://react.dev/learn', type: 'Documentation' },
-    handsOn: { title: 'React Hooks in Depth (useEffect, useCallback, useMemo)', url: 'https://react.dev/reference/react', type: 'Hands-on Lab' },
-    project: { title: 'Build an E-Commerce Cart with React Context & Custom Hooks', url: 'https://github.com/topics/react-project', type: 'Project' },
-  },
-  html: {
-    foundation: { title: 'MDN Semantic HTML5 Elements & Accessibility (a11y)', url: 'https://developer.mozilla.org/en-US/docs/Learn/HTML', type: 'Documentation' },
-    handsOn: { title: 'FreeCodeCamp Responsive Web Design Certification', url: 'https://www.freecodecamp.org/learn/2022/responsive-web-design/', type: 'Course' },
-    project: { title: 'Accessible Semantic Portfolio Site with HTML5 & Microdata', url: 'https://web.dev/learn/html/', type: 'Project' },
-  },
-  css: {
-    foundation: { title: 'CSS Tricks: Complete Guide to Flexbox & CSS Grid', url: 'https://css-tricks.com/snippets/css/a-guide-to-flexbox/', type: 'Documentation' },
-    handsOn: { title: 'Tailwind CSS Official Documentation & Utility Best Practices', url: 'https://tailwindcss.com/docs', type: 'Documentation' },
-    project: { title: 'Responsive SaaS Dashboard Layout with CSS Grid and Modern Animations', url: 'https://github.com/topics/css-grid', type: 'Project' },
-  },
-  sql: {
-    foundation: { title: 'PostgreSQL Tutorial: Queries, Joins, Group By & Subqueries', url: 'https://www.postgresqltutorial.com/', type: 'Documentation' },
-    handsOn: { title: 'LeetCode 50 SQL Study Plan (Joins, Window Functions & CTEs)', url: 'https://leetcode.com/studyplan/top-sql-50/', type: 'Coding Challenge' },
-    project: { title: 'Design a Multi-tenant Database Schema with Complex Indexing', url: 'https://use-the-index-luke.com/', type: 'Hands-on Lab' },
-  },
-  'database management': {
-    foundation: { title: 'Database Systems Design: Normalization (1NF to BCNF) & ACID Transactions', url: 'https://en.wikipedia.org/wiki/Database_normalization', type: 'Documentation' },
-    handsOn: { title: 'MongoDB University: Data Modeling & Aggregation Pipelines', url: 'https://learn.mongodb.com/', type: 'Course' },
-    project: { title: 'Implement Optimistic Concurrency Control and Index Optimization', url: 'https://www.mongodb.com/docs/manual/indexes/', type: 'Hands-on Lab' },
-  },
-  'data structures': {
-    foundation: { title: 'GeeksforGeeks Data Structures Masterclass: Arrays, Stacks, Queues, Trees', url: 'https://www.geeksforgeeks.org/data-structures/', type: 'Course' },
-    handsOn: { title: 'NeetCode 150 Core Data Structures & Algorithms Practice', url: 'https://neetcode.io/practice', type: 'Coding Challenge' },
-    project: { title: 'Implement Balanced Binary Search Tree (AVL) with Tree Traversal', url: 'https://visualgo.net/en/bst', type: 'Hands-on Lab' },
-  },
-  'problem solving': {
-    foundation: { title: 'Algorithmic Problem Solving Techniques (Two Pointers, Sliding Window, DP)', url: 'https://leetcode.com/explore/', type: 'Course' },
-    handsOn: { title: 'HackerRank Problem Solving Intermediate Assessment', url: 'https://www.hackerrank.com/domains/algorithms', type: 'Coding Challenge' },
-    project: { title: 'MCA Technical Mock Interview Simulation: System Design & Time-Complexity', url: 'https://github.com/donnemartin/system-design-primer', type: 'Hands-on Lab' },
-  },
-  java: {
-    foundation: { title: 'Oracle Java Documentation: OOP, Generics & Collections Framework', url: 'https://docs.oracle.com/en/java/', type: 'Documentation' },
-    handsOn: { title: 'Spring Boot 3 REST API Development & Hibernate ORM', url: 'https://spring.io/guides', type: 'Course' },
-    project: { title: 'Build a Distributed Banking REST API with Spring Boot & JWT Security', url: 'https://github.com/topics/spring-boot-project', type: 'Project' },
-  },
-  python: {
-    foundation: { title: 'Official Python 3 Documentation & Advanced Data Structures', url: 'https://docs.python.org/3/tutorial/', type: 'Documentation' },
-    handsOn: { title: 'FastAPI / Django REST Framework Mastery & AsyncIO', url: 'https://fastapi.tiangolo.com/tutorial/', type: 'Course' },
-    project: { title: 'Build an Automated Data Extraction & ETL Pipeline with Pandas & SQLite', url: 'https://pandas.pydata.org/docs/', type: 'Project' },
-  },
-};
+const { STUDY_MATERIAL_CATALOG, getStudyCatalogMap } = require('./studyMaterialCatalog');
 
 /**
  * Generates or regenerates a personalized learning roadmap based on student's current skill gaps
  */
 const generatePersonalizedRoadmap = async (studentId, careerId) => {
-  // Compute latest skill gap report
   const gapReport = await calculateSkillGapAnalysis(studentId, careerId);
   const career = await CareerPath.findById(careerId);
+  const catalogMap = getStudyCatalogMap();
 
-  // Group skills by their status
   const missingSkills = gapReport.gaps.filter((g) => g.status === 'missing');
   const partialSkills = gapReport.gaps.filter((g) => g.status === 'partial');
-  const strongSkills = gapReport.gaps.filter((g) => g.status === 'strong');
+
+  const buildResourcesForSkill = (skillName) => {
+    const entry = catalogMap.get((skillName || '').toLowerCase());
+    if (!entry) return [];
+    const topicYt = (entry.topics || []).slice(0, 2).map((t) => ({
+      title: t.youtubeTitle,
+      url: t.youtubeUrl,
+      platform: 'YouTube Topic Lecture',
+      resourceType: 'YouTube Video',
+      isFree: true,
+    }));
+    return [...entry.resources, ...topicYt];
+  };
 
   const phases = [];
 
@@ -79,32 +35,43 @@ const generatePersonalizedRoadmap = async (studentId, careerId) => {
 
   if (prioritySkillsToTarget.length > 0) {
     prioritySkillsToTarget.forEach((gap) => {
-      const skillKey = gap.skillName.toLowerCase();
-      const res = skillResourceLibrary[skillKey]?.foundation || {
+      const lib = catalogMap.get(gap.skillName.toLowerCase());
+      const combinedResources = buildResourcesForSkill(gap.skillName);
+      const primaryRes = combinedResources[0] || {
         title: `${gap.skillName} Core Concepts & Tutorial`,
-        url: 'https://developer.mozilla.org/',
-        type: 'Documentation',
+        url: `https://www.youtube.com/results?search_query=${encodeURIComponent(gap.skillName + ' full tutorial')}`,
+        platform: 'YouTube',
+        resourceType: 'YouTube Video',
       };
 
       phase1Tasks.push({
         title: `Master ${gap.skillName} Fundamentals`,
-        description: `Targeting priority gap in ${gap.skillName}. Current score: ${gap.currentScore}%, Target: ${gap.requiredScore}%. Focus on key terminology, architecture, and syntax fundamentals.`,
+        description: `Targeting priority gap in ${gap.skillName}. Current score: ${gap.currentScore}%, Target: ${gap.requiredScore}%.`,
         skillTarget: gap.skillName,
-        resourceType: res.type,
-        resourceUrl: res.url,
-        estimatedHours: 6,
+        resourceType: primaryRes.resourceType.includes('YouTube') ? 'Video' : 'Documentation',
+        resourceUrl: primaryRes.url,
+        resources: combinedResources.length > 0 ? combinedResources : [primaryRes],
+        studyStrategy: lib?.studyStrategy || `Study ${gap.skillName} fundamentals step by step and build small code snippets.`,
+        milestoneTarget: lib?.milestoneTarget || '8–10 hours study + pass skill assessment >= 70%',
+        estimatedHours: 8,
         isCompleted: false,
       });
     });
   } else {
-    // If student has no critical missing skills in top 3
     phase1Tasks.push({
-      title: 'Review Advanced Language Specifications & Design Patterns',
-      description: 'Strengthen existing competencies with modern architecture patterns, DRY principles, and clean code conventions.',
+      title: 'Review Advanced Architecture & Clean Design Patterns',
+      description: 'Strengthen existing competencies with SOLID principles, modular patterns, and performance tuning.',
       skillTarget: career.requiredSkills[0]?.skillName || 'General',
       resourceType: 'Documentation',
       resourceUrl: 'https://refactoring.guru/design-patterns',
-      estimatedHours: 5,
+      resources: [
+        { title: 'Refactoring Guru — Design Patterns', url: 'https://refactoring.guru/design-patterns', platform: 'Refactoring Guru', resourceType: 'Website', isFree: true },
+        { title: 'Design Patterns Explained (YouTube)', url: 'https://www.youtube.com/results?search_query=software+design+patterns+explained', platform: 'YouTube', resourceType: 'YouTube Video', isFree: true },
+        { title: 'System Design Primer', url: 'https://github.com/donnemartin/system-design-primer', platform: 'GitHub', resourceType: 'Website', isFree: true },
+      ],
+      studyStrategy: 'Read 1 pattern per day and refactor an existing project module using it.',
+      milestoneTarget: '5–6 hours + implement 2 design patterns in a real repo',
+      estimatedHours: 6,
       isCompleted: false,
     });
   }
@@ -112,51 +79,59 @@ const generatePersonalizedRoadmap = async (studentId, careerId) => {
   phases.push({
     phaseNumber: 1,
     name: 'Foundation & Priority Deficit Resolution',
-    description: `Eliminate primary skill gaps identified for ${career.title}. Focus on building baseline proficiency in mandatory technical requirements.`,
+    description: `Eliminate primary skill gaps identified for ${career.title} using structured YouTube playlists, quick study notes, and official docs.`,
     durationWeeks: 2,
     targetSkills: prioritySkillsToTarget.map((g) => g.skillName),
     tasks: phase1Tasks,
   });
 
-  // ==================== PHASE 2: Core Specialization & Hands-on Lab ====================
+  // ==================== PHASE 2: Core Specialization & Hands-on Practice ====================
   const phase2Tasks = [];
   const secondarySkills = [...partialSkills, ...missingSkills].slice(3, 6);
   const skillsForPhase2 = secondarySkills.length > 0 ? secondarySkills : gapReport.gaps.slice(0, 2);
 
   skillsForPhase2.forEach((gap) => {
-    const skillKey = gap.skillName.toLowerCase();
-    const res = skillResourceLibrary[skillKey]?.handsOn || {
-      title: `${gap.skillName} Interactive Practice Labs`,
+    const lib = catalogMap.get(gap.skillName.toLowerCase());
+    const combinedResources = buildResourcesForSkill(gap.skillName);
+    const practiceRes = combinedResources[combinedResources.length - 1] || {
+      title: `${gap.skillName} Applied Practice`,
       url: 'https://www.freecodecamp.org/',
-      type: 'Hands-on Lab',
+      platform: 'freeCodeCamp',
+      resourceType: 'Course',
     };
 
     phase2Tasks.push({
-      title: `Hands-on Lab: ${gap.skillName} Applied Exercises`,
-      description: `Complete practical challenges and build intermediate features with ${gap.skillName} to satisfy target benchmark of ${gap.requiredScore}%.`,
+      title: `Hands-on Lab: ${gap.skillName} Applied Practice`,
+      description: `Apply ${gap.skillName} in practical exercises and mini-projects to hit target benchmark (${gap.requiredScore}%).`,
       skillTarget: gap.skillName,
-      resourceType: res.type,
-      resourceUrl: res.url,
+      resourceType: 'Hands-on Lab',
+      resourceUrl: practiceRes.url,
+      resources: combinedResources.length > 0 ? combinedResources : [practiceRes],
+      studyStrategy: lib?.studyStrategy || `Build 2 focused mini-features practicing ${gap.skillName}.`,
+      milestoneTarget: lib?.milestoneTarget || '10 hours hands-on exercises',
       estimatedHours: 8,
       isCompleted: false,
     });
   });
 
-  // Add algorithmic problem solving task
+  const dsaLib = catalogMap.get('problem solving');
   phase2Tasks.push({
-    title: 'Algorithmic Problem Solving & Data Structure Drills',
-    description: 'Solve 15 target interview problems focusing on arrays, two pointers, hashing, and time-complexity optimization.',
+    title: 'Algorithmic Problem Solving & DSA Drills',
+    description: 'Solve 15 curated interview problems focusing on arrays, hashing, two pointers, and time-complexity optimization.',
     skillTarget: 'Problem Solving',
     resourceType: 'Coding Challenge',
-    resourceUrl: 'https://leetcode.com/problemset/all/',
-    estimatedHours: 6,
+    resourceUrl: 'https://takeuforward.org/strivers-a2z-dsa-course/strivers-a2z-dsa-course-sheet-2/',
+    resources: buildResourcesForSkill('Problem Solving'),
+    studyStrategy: dsaLib?.studyStrategy || 'Practice core algorithmic patterns cleanly.',
+    milestoneTarget: '15 solved coding problems across Easy & Medium tiers',
+    estimatedHours: 8,
     isCompleted: false,
   });
 
   phases.push({
     phaseNumber: 2,
-    name: 'Core Specialization & Framework Mastery',
-    description: `Deepen practical execution through targeted hands-on labs and coding exercises matching ${career.title} expectations.`,
+    name: 'Core Specialization & Coding Practice',
+    description: `Deepen practical execution through hands-on platforms and YouTube guided builds matching ${career.title}.`,
     durationWeeks: 3,
     targetSkills: skillsForPhase2.map((s) => s.skillName),
     tasks: phase2Tasks,
@@ -166,29 +141,31 @@ const generatePersonalizedRoadmap = async (studentId, careerId) => {
   const phase3Tasks = [
     {
       title: `Build End-to-End ${career.title} Capstone Project`,
-      description: `Architect and implement a production-quality application featuring authentication, real database schema design, and seamless user experience for your target role (${career.title}).`,
+      description: `Architect a portfolio-grade application with JWT auth, clean database design, and responsive UI for ${career.title}.`,
       skillTarget: career.title,
       resourceType: 'Project',
-      resourceUrl: 'https://github.com/',
+      resourceUrl: 'https://www.youtube.com/@freecodecamp',
+      resources: [
+        { title: 'freeCodeCamp Full Stack Project Tutorials (YouTube)', url: 'https://www.youtube.com/@freecodecamp', platform: 'YouTube (freeCodeCamp)', resourceType: 'YouTube Channel', isFree: true },
+        { title: 'Traversy Media Full Stack Builds (YouTube)', url: 'https://www.youtube.com/@TraversyMedia', platform: 'YouTube (Traversy Media)', resourceType: 'YouTube Channel', isFree: true },
+        { title: `Build ${career.title} Project Tutorial (YouTube)`, url: `https://www.youtube.com/results?search_query=${encodeURIComponent(career.title + ' full project tutorial')}`, platform: 'YouTube', resourceType: 'YouTube Video', isFree: true },
+        { title: 'Render Free Cloud Deployment Docs', url: 'https://render.com/docs', platform: 'Render', resourceType: 'Documentation', isFree: true },
+      ],
+      studyStrategy: 'Plan ER diagram & API endpoints first, build MVP in 5 days, add error handling & deploy live.',
+      milestoneTarget: '1 deployed GitHub project with live URL & README screenshots',
       estimatedHours: 16,
       isCompleted: false,
     },
     {
-      title: 'Database Schema Optimization & Performance Indexing',
-      description: 'Audit query execution plans (EXPLAIN), implement compound indexes, and ensure relational normalization or document aggregation efficiency.',
+      title: 'Database Optimization & API Security Hardening',
+      description: 'Add compound indexes, input validation, rate limiting, and clean error handling to your capstone.',
       skillTarget: 'Database Management',
       resourceType: 'Hands-on Lab',
       resourceUrl: 'https://use-the-index-luke.com/',
+      resources: buildResourcesForSkill('Database Management'),
+      studyStrategy: catalogMap.get('database management')?.studyStrategy || '',
+      milestoneTarget: 'Verify query plans & pass security checklist',
       estimatedHours: 5,
-      isCompleted: false,
-    },
-    {
-      title: 'Deploy to Cloud Infrastructure with CI/CD',
-      description: 'Configure automated deployments using platforms like Vercel, Render, or Railway with secure environment variables and health check routes.',
-      skillTarget: 'DevOps / Deployment',
-      resourceType: 'Documentation',
-      resourceUrl: 'https://render.com/docs',
-      estimatedHours: 4,
       isCompleted: false,
     },
   ];
@@ -196,30 +173,29 @@ const generatePersonalizedRoadmap = async (studentId, careerId) => {
   phases.push({
     phaseNumber: 3,
     name: 'Industry Capstone & Real-World Engineering',
-    description: 'Integrate multi-tier skills into a showcase portfolio project demonstrating real-world software engineering capabilities to employers.',
+    description: 'Combine all target skills into a verifiable deployed portfolio project for technical recruiters.',
     durationWeeks: 3,
     targetSkills: [career.title, 'Database Management'],
     tasks: phase3Tasks,
   });
 
-  // ==================== PHASE 4: Placement Preparation & Mock Interviews ====================
+  // ==================== PHASE 4: Placement Prep & AI Mock Interviews ====================
   const phase4Tasks = [
     {
-      title: `${career.title} Technical Mock Interview Preparation`,
-      description: `Review commonly asked interview questions for ${career.title}: ${career.typicalInterviewTopics?.join(', ') || 'Core concepts'}. Practice whiteboarding system design and algorithmic edge cases.`,
+      title: `${career.title} Technical & HR Mock Interviews`,
+      description: `Practice ${career.typicalInterviewTopics?.join(', ') || 'core concepts'} along with HR STAR-method behavioral answers.`,
       skillTarget: 'Problem Solving',
       resourceType: 'Coding Challenge',
-      resourceUrl: 'https://github.com/viruch/interview-questions',
+      resourceUrl: 'https://www.interviewbit.com/technical-interview-questions/',
+      resources: [
+        { title: 'Jeff Su — Behavioral Interview STAR Method (YouTube)', url: 'https://www.youtube.com/@JeffSu', platform: 'YouTube (Jeff Su)', resourceType: 'YouTube Channel', isFree: true },
+        { title: `${career.title} Interview Questions & Answers (YouTube)`, url: `https://www.youtube.com/results?search_query=${encodeURIComponent(career.title + ' interview questions and answers')}`, platform: 'YouTube', resourceType: 'YouTube Video', isFree: true },
+        { title: 'InterviewBit Technical Questions Hub', url: 'https://www.interviewbit.com/technical-interview-questions/', platform: 'InterviewBit', resourceType: 'Website', isFree: true },
+        { title: 'GeeksforGeeks Interview Preparation Guide', url: 'https://www.geeksforgeeks.org/company-interview-corner/', platform: 'GeeksforGeeks', resourceType: 'Website', isFree: true },
+      ],
+      studyStrategy: 'Complete at least 3 Technical + HR Mock Interviews inside StudentPulse AI Mock Interview module.',
+      milestoneTarget: 'Achieve >= 75% score in AI Mock Interview & 80%+ ATS Resume Match',
       estimatedHours: 6,
-      isCompleted: false,
-    },
-    {
-      title: 'Resume & Portfolio Technical Optimization',
-      description: 'Format your MCA resume to showcase your StudentPulse AI skill gap closure, capstone project architecture, and verified assessment scores.',
-      skillTarget: 'Career Readiness',
-      resourceType: 'Documentation',
-      resourceUrl: 'https://www.careercup.com/',
-      estimatedHours: 3,
       isCompleted: false,
     },
   ];
@@ -227,30 +203,24 @@ const generatePersonalizedRoadmap = async (studentId, careerId) => {
   phases.push({
     phaseNumber: 4,
     name: 'MCA Placement & Interview Qualification',
-    description: 'Final polishing phase focusing on campus placement assessments, live technical interviews, and resume competency presentation.',
+    description: 'Final placement sprint: mock interviews, ATS resume optimization, and live job applications.',
     durationWeeks: 2,
     targetSkills: ['Career Readiness', 'Problem Solving'],
     tasks: phase4Tasks,
   });
 
-  // Calculate total tasks count
   let totalTasks = 0;
   phases.forEach((p) => {
     totalTasks += p.tasks.length;
   });
 
-  // Deactivate any previous active roadmap for this career to ensure consistency
-  await LearningRoadmap.updateMany(
-    { student: studentId, career: careerId },
-    { isActive: false }
-  );
+  await LearningRoadmap.updateMany({ student: studentId, career: careerId }, { isActive: false });
 
-  // Create and save new active roadmap
   const newRoadmap = await LearningRoadmap.create({
     student: studentId,
     career: careerId,
     careerTitle: career.title,
-    title: `Personalized ${career.title} Career Readiness Path`,
+    title: `Personalized ${career.title} Course & Learning Roadmap`,
     totalTasks,
     completedTasks: 0,
     progressPercentage: 0,
@@ -262,4 +232,6 @@ const generatePersonalizedRoadmap = async (studentId, careerId) => {
   return newRoadmap;
 };
 
-module.exports = { generatePersonalizedRoadmap };
+const getCuratedResourcesCatalog = () => STUDY_MATERIAL_CATALOG;
+
+module.exports = { generatePersonalizedRoadmap, getCuratedResourcesCatalog };

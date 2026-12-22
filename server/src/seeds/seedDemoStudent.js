@@ -16,12 +16,46 @@ const seedDemoStudent = async () => {
     if (!demoUser) {
       console.log('👤 Creating default demo student account (harsh.shukla@mca.edu)...');
       demoUser = await User.create({
-        name: 'Harsh Shukla',
+        name: 'Harsh Kumar Singh',
         email: demoEmail,
+        phone: '+91 9876543210',
         password: 'StudentPulse2026!',
         college: 'Department of Computer Applications',
         degree: 'MCA',
         graduationYear: 2026,
+        isVerified: true,
+      });
+    } else {
+      let dirty = false;
+      if (demoUser.name !== 'Harsh Kumar Singh') {
+        demoUser.name = 'Harsh Kumar Singh';
+        dirty = true;
+      }
+      if (!demoUser.phone) {
+        demoUser.phone = '+91 9876543210';
+        dirty = true;
+      }
+      if (demoUser.isVerified === false) {
+        demoUser.isVerified = true;
+        dirty = true;
+      }
+      if (dirty) await demoUser.save();
+    }
+
+    // Seed Placement Officer / Admin account for Admin Cell management
+    const adminEmail = 'admin@studentpulse.edu';
+    let adminUser = await User.findOne({ email: adminEmail });
+    if (!adminUser) {
+      await User.create({
+        name: 'Placement Admin',
+        email: adminEmail,
+        phone: '+91 9800000001',
+        password: 'AdminPulse2026!',
+        college: 'Placement & Training Cell',
+        degree: 'Administration',
+        graduationYear: 2026,
+        role: 'admin',
+        isVerified: true,
       });
     }
 

@@ -79,6 +79,10 @@ const careerPathSchema = new mongoose.Schema(
       type: String,
       default: 'Code',
     },
+    isCustom: {
+      type: Boolean,
+      default: false,
+    },
   },
   {
     timestamps: true,

@@ -67,16 +67,21 @@ const getAssessmentSkills = async (req, res, next) => {
 const getAssessmentQuestions = async (req, res, next) => {
   try {
     const { skill } = req.params;
+    const { difficulty } = req.query;
 
-    // Search case-insensitively
-    const questions = await AssessmentQuestion.find({
+    const query = {
       skill: { $regex: new RegExp(`^${skill.replace('-', ' ')}$`, 'i') },
-    }).select('-correctOptionId -explanation');
+    };
+    if (difficulty && ['Beginner', 'Intermediate', 'Advanced'].includes(difficulty)) {
+      query.difficulty = difficulty;
+    }
+
+    const questions = await AssessmentQuestion.find(query).select('-correctOptionId -explanation');
 
     if (!questions || questions.length === 0) {
       return res.status(404).json({
         success: false,
-        message: `No assessment questions found for skill "${skill}".`,
+        message: `No assessment questions found for skill "${skill}"${difficulty ? ` at ${difficulty} level` : ''}.`,
       });
     }
 
@@ -85,6 +90,48 @@ const getAssessmentQuestions = async (req, res, next) => {
       skill,
       totalQuestions: questions.length,
       data: questions,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Get a smart mixed mock assessment aligned to target career goal
+// @route   GET /api/assessments/mixed/role-quiz
+// @access  Private
+const getMixedRoleQuiz = async (req, res, next) => {
+  try {
+    const studentProfile = await StudentProfile.findOne({ student: req.user._id }).populate('targetCareer');
+    let targetSkills = ['JavaScript', 'React', 'SQL', 'Data Structures', 'Problem Solving'];
+    let quizTitle = 'Full Stack Mixed Placement Mock Test';
+
+    if (studentProfile?.targetCareer?.requiredSkills?.length) {
+      targetSkills = studentProfile.targetCareer.requiredSkills.map((r) => r.skillName);
+      quizTitle = `${studentProfile.targetCareerTitle} Mixed Mock Quiz`;
+    }
+
+    const allQuestions = await AssessmentQuestion.find({
+      skill: { $in: targetSkills },
+    }).select('-correctOptionId -explanation');
+
+    // Pick up to 2 questions per target skill cleanly (max 10)
+    const selected = [];
+    const seenIds = new Set();
+    targetSkills.forEach((sk) => {
+      const matches = allQuestions.filter((q) => q.skill.toLowerCase() === sk.toLowerCase());
+      matches.slice(0, 2).forEach((m) => {
+        if (!seenIds.has(m._id.toString()) && selected.length < 10) {
+          seenIds.add(m._id.toString());
+          selected.push(m);
+        }
+      });
+    });
+
+    res.status(200).json({
+      success: true,
+      skill: quizTitle,
+      totalQuestions: selected.length,
+      data: selected,
     });
   } catch (error) {
     next(error);
@@ -162,36 +209,42 @@ const submitAssessment = async (req, res, next) => {
           : `You scored ${scorePercentage}%. Review ${weakTopics.join(', ') || 'core principles'} to strengthen this skill.`,
     });
 
-    // Update SkillProfile
-    let skillProfile = await SkillProfile.findOne({ student: req.user._id });
-    if (!skillProfile) {
-      skillProfile = new SkillProfile({ student: req.user._id, skills: [] });
-    }
-
-    const existingSkillIndex = skillProfile.skills.findIndex(
-      (s) => s.skillName.toLowerCase() === skill.toLowerCase()
+    // Update SkillProfile only for standardized individual skills (skip mixed mock tests)
+    const isStandardSkill = SUPPORTED_SKILLS.some(
+      (s) => s.toLowerCase() === skill.toLowerCase()
     );
 
-    if (existingSkillIndex >= 0) {
-      skillProfile.skills[existingSkillIndex].scorePercentage = scorePercentage;
-      skillProfile.skills[existingSkillIndex].proficiencyLevel = proficiencyLevel;
-      skillProfile.skills[existingSkillIndex].assessmentCount += 1;
-      skillProfile.skills[existingSkillIndex].lastAssessedAt = new Date();
-      skillProfile.skills[existingSkillIndex].strongTopics = strongTopics;
-      skillProfile.skills[existingSkillIndex].weakTopics = weakTopics;
-    } else {
-      skillProfile.skills.push({
-        skillName: skill,
-        scorePercentage,
-        proficiencyLevel,
-        assessmentCount: 1,
-        lastAssessedAt: new Date(),
-        strongTopics,
-        weakTopics,
-      });
-    }
+    if (isStandardSkill) {
+      let skillProfile = await SkillProfile.findOne({ student: req.user._id });
+      if (!skillProfile) {
+        skillProfile = new SkillProfile({ student: req.user._id, skills: [] });
+      }
 
-    await skillProfile.save();
+      const existingSkillIndex = skillProfile.skills.findIndex(
+        (s) => s.skillName.toLowerCase() === skill.toLowerCase()
+      );
+
+      if (existingSkillIndex >= 0) {
+        skillProfile.skills[existingSkillIndex].scorePercentage = scorePercentage;
+        skillProfile.skills[existingSkillIndex].proficiencyLevel = proficiencyLevel;
+        skillProfile.skills[existingSkillIndex].assessmentCount += 1;
+        skillProfile.skills[existingSkillIndex].lastAssessedAt = new Date();
+        skillProfile.skills[existingSkillIndex].strongTopics = strongTopics;
+        skillProfile.skills[existingSkillIndex].weakTopics = weakTopics;
+      } else {
+        skillProfile.skills.push({
+          skillName: skill,
+          scorePercentage,
+          proficiencyLevel,
+          assessmentCount: 1,
+          lastAssessedAt: new Date(),
+          strongTopics,
+          weakTopics,
+        });
+      }
+
+      await skillProfile.save();
+    }
 
     // If student has a selected career, trigger automatic gap update and roadmap alignment
     const studentProfile = await StudentProfile.findOne({ student: req.user._id });
@@ -272,6 +325,7 @@ const getAssessmentAttemptDetail = async (req, res, next) => {
 module.exports = {
   getAssessmentSkills,
   getAssessmentQuestions,
+  getMixedRoleQuiz,
   submitAssessment,
   getAssessmentHistory,
   getAssessmentAttemptDetail,

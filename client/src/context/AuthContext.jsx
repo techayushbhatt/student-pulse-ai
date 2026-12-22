@@ -12,7 +12,6 @@ export const AuthProvider = ({ children }) => {
   const [token, setToken] = useState(() => localStorage.getItem('studentpulse_token'));
   const [isLoading, setIsLoading] = useState(true);
 
-  // Initialize and verify authentication on mount
   useEffect(() => {
     const initializeAuth = async () => {
       const storedToken = localStorage.getItem('studentpulse_token');
@@ -35,48 +34,63 @@ export const AuthProvider = ({ children }) => {
     initializeAuth();
   }, []);
 
+  const finalizeSession = async (newToken, userData) => {
+    setToken(newToken);
+    setUser(userData);
+    localStorage.setItem('studentpulse_token', newToken);
+    localStorage.setItem('studentpulse_user', JSON.stringify(userData));
+
+    try {
+      const profRes = await studentService.getProfile();
+      if (profRes.data.success) {
+        setProfile(profRes.data.data.profile);
+      }
+    } catch (e) {
+      console.error('Failed to load profile on login:', e);
+    }
+    return userData;
+  };
+
   const login = async (email, password) => {
     const res = await authService.login({ email, password });
     if (res.data.success) {
-      const { token: newToken, user: userData } = res.data;
-      setToken(newToken);
-      setUser(userData);
-      localStorage.setItem('studentpulse_token', newToken);
-      localStorage.setItem('studentpulse_user', JSON.stringify(userData));
-
-      // Fetch profile
-      try {
-        const profRes = await studentService.getProfile();
-        if (profRes.data.success) {
-          setProfile(profRes.data.data.profile);
-        }
-      } catch (e) {
-        console.error('Failed to load profile on login:', e);
+      if (res.data.requiresOtp) {
+        return res.data;
       }
-      return userData;
+      if (res.data.token) {
+        await finalizeSession(res.data.token, res.data.user);
+        return res.data;
+      }
     }
     throw new Error(res.data.message || 'Login failed');
+  };
+
+  const verifyLoginOtp = async (otpSessionId, otp) => {
+    const res = await authService.verifyOtp({ otpSessionId, otp });
+    if (res.data.success && res.data.token) {
+      return finalizeSession(res.data.token, res.data.user);
+    }
+    throw new Error(res.data.message || 'OTP verification failed');
+  };
+
+  const resendLoginOtp = async (otpSessionId) => {
+    const res = await authService.resendOtp({ otpSessionId });
+    if (res.data.success) {
+      return res.data;
+    }
+    throw new Error(res.data.message || 'Failed to resend OTP');
   };
 
   const register = async (formData) => {
     const res = await authService.register(formData);
     if (res.data.success) {
-      const { token: newToken, user: userData } = res.data;
-      setToken(newToken);
-      setUser(userData);
-      localStorage.setItem('studentpulse_token', newToken);
-      localStorage.setItem('studentpulse_user', JSON.stringify(userData));
-
-      // Fetch profile
-      try {
-        const profRes = await studentService.getProfile();
-        if (profRes.data.success) {
-          setProfile(profRes.data.data.profile);
-        }
-      } catch (e) {
-        console.error('Failed to load profile on register:', e);
+      if (res.data.requiresOtp) {
+        return res.data;
       }
-      return userData;
+      if (res.data.token) {
+        await finalizeSession(res.data.token, res.data.user);
+        return res.data;
+      }
     }
     throw new Error(res.data.message || 'Registration failed');
   };
@@ -111,6 +125,8 @@ export const AuthProvider = ({ children }) => {
         isAuthenticated: !!token && !!user,
         isLoading,
         login,
+        verifyLoginOtp,
+        resendLoginOtp,
         register,
         logout,
         refreshUser,

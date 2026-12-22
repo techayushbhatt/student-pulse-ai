@@ -20,6 +20,11 @@ const userSchema = new mongoose.Schema(
         'Please provide a valid email address',
       ],
     },
+    phone: {
+      type: String,
+      trim: true,
+      default: '',
+    },
     password: {
       type: String,
       required: [true, 'Please provide a password'],
@@ -30,6 +35,10 @@ const userSchema = new mongoose.Schema(
       type: String,
       enum: ['student', 'admin'],
       default: 'student',
+    },
+    isVerified: {
+      type: Boolean,
+      default: true,
     },
     college: {
       type: String,

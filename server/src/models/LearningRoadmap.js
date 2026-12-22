@@ -1,5 +1,17 @@
 const mongoose = require('mongoose');
 
+const taskResourceSchema = new mongoose.Schema({
+  title: { type: String, required: true },
+  url: { type: String, required: true },
+  platform: { type: String, default: 'Web' },
+  resourceType: {
+    type: String,
+    enum: ['YouTube Video', 'YouTube Channel', 'Website', 'Documentation', 'Course', 'Practice'],
+    default: 'Website',
+  },
+  isFree: { type: Boolean, default: true },
+});
+
 const roadmapTaskSchema = new mongoose.Schema({
   title: {
     type: String,
@@ -19,6 +31,15 @@ const roadmapTaskSchema = new mongoose.Schema({
     default: 'Documentation',
   },
   resourceUrl: {
+    type: String,
+    default: '',
+  },
+  resources: [taskResourceSchema],
+  studyStrategy: {
+    type: String,
+    default: '',
+  },
+  milestoneTarget: {
     type: String,
     default: '',
   },

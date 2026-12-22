@@ -43,37 +43,20 @@ export const Home = () => {
 
         <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-4">
           <Link
-            to={isAuthenticated ? "/dashboard" : "/register"}
-            className="w-full sm:w-auto px-6 py-3.5 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 text-sm"
+            to={isAuthenticated ? "/dashboard" : "/login"}
+            className="w-full sm:w-auto px-7 py-3.5 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 text-sm"
           >
-            {isAuthenticated ? "Go to Dashboard" : "Start Your Skill Profiling"}
+            {isAuthenticated ? "Go to Dashboard" : "Login / Sign In"}
             <ArrowRight className="w-4 h-4" />
           </Link>
-          <Link
-            to={isAuthenticated ? "/chat" : "/login"}
-            className="w-full sm:w-auto px-6 py-3.5 bg-white hover:bg-slate-50 text-slate-700 font-bold rounded-xl border border-slate-200 shadow-sm transition-all text-sm flex items-center justify-center gap-2"
-          >
-            <Bot className="w-4 h-4 text-brand-600" />
-            Explore AI Career Assistant
-          </Link>
-        </div>
-
-        {/* Academic Project Attribution Box */}
-        <div className="pt-8">
-          <div className="bg-white border border-slate-200/90 rounded-2xl p-4 max-w-3xl mx-auto shadow-sm flex flex-col md:flex-row items-center justify-between gap-4 text-left">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-brand-100 text-brand-700 flex items-center justify-center shrink-0">
-                <GraduationCap className="w-5 h-5" />
-              </div>
-              <div>
-                <p className="text-xs font-bold text-slate-800">MCA MSE-1 Project-Based Learning</p>
-                <p className="text-[11px] text-slate-500">Academic Major Project Initiative | SmartBridge Let's Bridge the Gap</p>
-              </div>
-            </div>
-            <div className="text-xs text-slate-600 text-right md:border-l md:pl-4 border-slate-200">
-              <span className="font-semibold text-slate-800">Engineered by:</span> Broja kishor, Harsh Shukla, Ayush Bhatt, Harsh Kumar Singh
-            </div>
-          </div>
+          {!isAuthenticated && (
+            <Link
+              to="/register"
+              className="w-full sm:w-auto px-7 py-3.5 bg-white hover:bg-slate-50 text-slate-700 font-bold rounded-xl border border-slate-200 shadow-sm transition-all text-sm flex items-center justify-center gap-2"
+            >
+              Create Account
+            </Link>
+          )}
         </div>
       </section>
 
@@ -87,7 +70,7 @@ export const Home = () => {
             Solving the Student Career Preparation Dilemma
           </h2>
           <p className="text-xs sm:text-sm text-slate-500">
-            Empirical surveys reveal that over 78% of students struggle to accurately self-assess their technical competence versus real-world hiring expectations.
+            Many graduating MCA and engineering students struggle to accurately benchmark their technical skills against real-world hiring expectations without structured feedback.
           </p>
         </div>
 

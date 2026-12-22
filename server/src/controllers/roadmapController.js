@@ -1,6 +1,11 @@
 const LearningRoadmap = require('../models/LearningRoadmap');
 const StudentProfile = require('../models/StudentProfile');
-const { generatePersonalizedRoadmap } = require('../services/roadmapGenerator');
+const { generatePersonalizedRoadmap, getCuratedResourcesCatalog } = require('../services/roadmapGenerator');
+const {
+  getFullCuratedResourcesCatalog,
+  searchCuratedCatalog,
+  generateDynamicStudyPack,
+} = require('../services/extendedStudyCatalog');
 const { calculateSkillGapAnalysis } = require('../services/gapAnalysisEngine');
 
 // @desc    Generate personalized roadmap based on current career and skills
@@ -151,9 +156,64 @@ const toggleRoadmapTask = async (req, res, next) => {
   }
 };
 
+// @desc    Get curated learning courses, YouTube channels & website study directory
+// @route   GET /api/roadmaps/resources
+// @access  Private
+const getResourcesCatalog = async (req, res, next) => {
+  try {
+    const includeExtended = req.query.includeExtended === 'true';
+    const catalog = includeExtended
+      ? getFullCuratedResourcesCatalog()
+      : getCuratedResourcesCatalog();
+    res.status(200).json({
+      success: true,
+      data: catalog,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Search unlimited study material across curated CS/MCA subjects + on-demand AI/knowledge study pack
+// @route   GET /api/roadmaps/resources/search?q=...&deep=true
+// @access  Private
+const searchStudyResources = async (req, res, next) => {
+  try {
+    const q = String(req.query.q || '').trim();
+    const deep = req.query.deep === 'true';
+
+    if (!q || q.length < 2) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please enter at least 2 characters to search study material.',
+      });
+    }
+
+    const curatedMatches = searchCuratedCatalog(q);
+    let dynamicStudyPack = null;
+
+    if (deep || curatedMatches.length === 0) {
+      dynamicStudyPack = await generateDynamicStudyPack(q);
+    }
+
+    res.status(200).json({
+      success: true,
+      query: q,
+      data: {
+        curatedMatches,
+        dynamicStudyPack,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   generateRoadmap,
   getActiveRoadmap,
   getRoadmapById,
   toggleRoadmapTask,
+  getResourcesCatalog,
+  searchStudyResources,
 };

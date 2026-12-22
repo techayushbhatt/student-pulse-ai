@@ -1,7 +1,18 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { skillService } from '../services/api';
+import { careerService, skillService } from '../services/api';
+import { useAuth } from '../context/AuthContext';
 import { LoadingSpinner } from '../components/common/LoadingSpinner';
+import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  Legend,
+} from 'recharts';
 import {
   GitCompare,
   CheckCircle2,
@@ -11,164 +22,128 @@ import {
   Target,
   Sparkles,
   Map,
-  Cpu,
-  Layers,
-  FileText,
+  Compass,
   UploadCloud,
-  Check,
-  XCircle,
-  Award,
+  FileText,
   Zap,
-  RotateCcw,
-  BookOpen,
+  Award,
+  Youtube,
 } from 'lucide-react';
 
-const SAMPLE_MCA_RESUME = `HARSH SHUKLA
-Email: harsh.shukla@mca.edu | Phone: +91 98765 43210
-GitHub: github.com/harsh-shukla | LinkedIn: linkedin.com/in/harsh-shukla
-
-EDUCATION
-Master of Computer Applications (MCA) — 2024 - 2026 | CGPA: 8.6/10
-Bachelor of Computer Applications (BCA) — 2021 - 2024 | First Class
-
-TECHNICAL SKILLS
-- Programming Languages: JavaScript (ES6+), Core Java, HTML5, CSS3
-- Frontend Frameworks: React.js, Tailwind CSS, Redux, Context API
-- Tools & Platforms: Git, GitHub, REST APIs, Postman, VS Code, Linux
-
-ACADEMIC & INDUSTRY PROJECTS
-1. CampusPlacementPortal — Full Stack Web Application
-   - Architected responsive user interface using React.js and modern Tailwind CSS.
-   - Designed modular REST API integration with authentication and secure session state.
-   - Built candidate filtering algorithms in JavaScript with zero runtime errors.
-
-2. Interactive Quiz & Assessment Engine
-   - Implemented stateful quiz components using React hooks (useState, useEffect, useMemo).
-   - Designed semantic HTML5 structure with high accessibility (a11y) standards.
-   - Version-controlled codebase across team members using Git branches.`;
-
 export const SkillGapAnalysis = () => {
-  const [activeTab, setActiveTab] = useState('assessment'); // 'assessment' | 'resume'
-  const [gapData, setGapData] = useState(null);
-  const [mlData, setMlData] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-
-  // Resume Analyzer State
-  const [resumeText, setResumeText] = useState('');
-  const [resumeAnalysis, setResumeAnalysis] = useState(null);
-  const [analyzingResume, setAnalyzingResume] = useState(false);
-  const [resumeError, setResumeError] = useState(null);
-  const [copiedSample, setCopiedSample] = useState(false);
-
+  const { refreshUser } = useAuth();
   const navigate = useNavigate();
 
-  useEffect(() => {
-    const fetchGapAnalysis = async () => {
-      try {
-        setLoading(true);
-        const res = await skillService.getGapAnalysis();
-        if (res.data.success) {
-          setGapData(res.data);
-        }
+  const [mode, setMode] = useState('known'); // 'known' | 'discover'
+  const [careers, setCareers] = useState([]);
+  const [selectedCareerId, setSelectedCareerId] = useState('');
+  const [gapData, setGapData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [applyingGoal, setApplyingGoal] = useState(false);
 
-        // Fetch ML predictive insights
-        try {
-          const mlRes = await skillService.getPredictiveInsights();
-          if (mlRes.data.success) {
-            setMlData(mlRes.data.data);
-          }
-        } catch (mlErr) {
-          console.warn('ML insights non-critical error:', mlErr);
-        }
+  // Discover Goal from Resume / Skills state
+  const [resumeInput, setResumeInput] = useState('');
+  const [resumeFile, setResumeFile] = useState(null);
+  const fileInputRef = useRef(null);
+  const [discovering, setDiscovering] = useState(false);
+  const [discoveryResult, setDiscoveryResult] = useState(null);
+  const [discoveryError, setDiscoveryError] = useState(null);
 
-        // Fetch previously saved resume analysis if available
-        try {
-          const resumeRes = await skillService.getResumeAnalysis();
-          if (resumeRes.data.success && resumeRes.data.data) {
-            setResumeAnalysis(resumeRes.data.data);
-          }
-        } catch (resErr) {
-          console.warn('Resume analysis fetch non-critical:', resErr);
-        }
-      } catch (err) {
-        setError(err.response?.data?.message || 'Failed to load skill gap report.');
-      } finally {
-        setLoading(false);
+  const loadAll = async () => {
+    try {
+      setLoading(true);
+      const [gapRes, careersRes] = await Promise.all([
+        skillService.getGapAnalysis(),
+        careerService.getAll(),
+      ]);
+
+      if (careersRes.data.success) {
+        setCareers(careersRes.data.data);
       }
-    };
 
-    fetchGapAnalysis();
+      if (gapRes.data.success) {
+        setGapData(gapRes.data);
+        if (gapRes.data.data?.career) {
+          setSelectedCareerId(gapRes.data.data.career);
+        } else {
+          // Default to Discover mode if student has not chosen any goal yet
+          setMode('discover');
+        }
+      }
+    } catch (err) {
+      console.error('Failed loading gap analysis:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadAll();
   }, []);
 
-  const handleAnalyzeResume = async (e) => {
-    if (e) e.preventDefault();
-    if (!resumeText || resumeText.trim().length < 20) {
-      setResumeError('Please paste or upload at least 20 characters of resume content.');
+  const handleApplyGoal = async (careerIdToApply) => {
+    const cid = careerIdToApply || selectedCareerId;
+    if (!cid) return;
+
+    try {
+      setApplyingGoal(true);
+      const res = await skillService.applyGoalAndAnalyze(cid);
+      if (res.data.success) {
+        setSelectedCareerId(cid);
+        setGapData({ hasSelectedCareer: true, data: res.data.data.gapReport });
+        setMode('known');
+        await refreshUser();
+      }
+    } catch (err) {
+      alert(err.response?.data?.message || 'Failed to compute skill gap for selected career.');
+    } finally {
+      setApplyingGoal(false);
+    }
+  };
+
+  const handleDiscoverFromResume = async (e) => {
+    e.preventDefault();
+    setDiscoveryError(null);
+
+    if (!resumeFile && (!resumeInput || resumeInput.trim().length < 15)) {
+      setDiscoveryError('Please upload a PDF/DOCX/TXT resume OR type/paste your skills (min 15 chars).');
       return;
     }
 
     try {
-      setAnalyzingResume(true);
-      setResumeError(null);
-      const res = await skillService.analyzeResume(resumeText);
+      setDiscovering(true);
+      let payload;
+      if (resumeFile) {
+        const fd = new FormData();
+        fd.append('resumeFile', resumeFile);
+        payload = fd;
+      } else {
+        payload = { resumeText: resumeInput };
+      }
+
+      const res = await skillService.recommendFromResume(payload);
       if (res.data.success) {
-        setResumeAnalysis(res.data.data);
+        setDiscoveryResult(res.data.data);
       }
     } catch (err) {
-      setResumeError(err.response?.data?.message || 'Failed to analyze resume. Please try again.');
+      setDiscoveryError(err.response?.data?.message || 'Failed to analyze resume for goal discovery.');
     } finally {
-      setAnalyzingResume(false);
+      setDiscovering(false);
     }
   };
 
-  const handlePasteSampleResume = () => {
-    setResumeText(SAMPLE_MCA_RESUME);
-    setCopiedSample(true);
-    setTimeout(() => setCopiedSample(false), 2000);
-  };
-
-  const handleFileUpload = (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      setResumeText(event.target.result);
-    };
-    reader.onerror = () => {
-      setResumeError('Failed to read the selected file. Please paste text directly.');
-    };
-    reader.readAsText(file);
-  };
-
   if (loading) {
-    return <LoadingSpinner message="Calculating mathematical skill gaps against career benchmark..." />;
+    return <LoadingSpinner message="Loading AI Skill Gap Analyzer..." />;
   }
 
-  if (!gapData?.hasSelectedCareer || !gapData?.data) {
-    return (
-      <div className="bg-white rounded-3xl border border-slate-200/90 p-8 max-w-lg mx-auto text-center space-y-4 my-8">
-        <Target className="w-12 h-12 text-brand-600 mx-auto" />
-        <h2 className="text-xl font-extrabold text-slate-900">No Career Goal Selected</h2>
-        <p className="text-xs text-slate-500 leading-relaxed">
-          Skill gap analysis mathematically compares your competencies against an industry role.
-          Please choose a target career path to run the analysis.
-        </p>
-        <div className="pt-2">
-          <Link
-            to="/careers"
-            className="inline-flex items-center gap-2 px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-bold transition-all shadow-md"
-          >
-            Select Target Career <ArrowRight className="w-4 h-4" />
-          </Link>
-        </div>
-      </div>
-    );
-  }
+  const report = gapData?.data;
+  const gaps = report?.gaps || [];
 
-  const report = gapData.data;
-  const gaps = report.gaps || [];
+  const chartData = gaps.map((g) => ({
+    skill: g.skillName.length > 12 ? g.skillName.slice(0, 11) + '…' : g.skillName,
+    Current: g.currentScore || 0,
+    Target: g.requiredScore || 70,
+  }));
 
   return (
     <div className="space-y-6">
@@ -177,466 +152,383 @@ export const SkillGapAnalysis = () => {
         <div>
           <div className="flex items-center gap-2 mb-1">
             <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-brand-50 text-brand-700 border border-brand-200">
-              Quantitative Deficit Analysis
+              AI Skill Gap & Goal Engine
             </span>
           </div>
           <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
-            Skill Gap Report: {report.careerTitle}
+            AI Skill Gap Analyzer
           </h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Evaluated against industry benchmarks for MCA & engineering placements.
+          <p className="text-xs text-slate-500 mt-1 max-w-2xl">
+            Already know your target role? Pick it directly. Unsure about your career goal? Upload your resume or list your skills so AI discovers your best-fit role, gaps, and roadmap.
           </p>
         </div>
 
-        <Link
-          to="/roadmap"
-          className="px-4 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-bold transition-all shadow-md flex items-center gap-2 shrink-0"
-        >
-          <Map className="w-4 h-4" />
-          <span>Open Personalized Roadmap</span>
-        </Link>
-      </div>
-
-      {/* Mode Navigation Tabs */}
-      <div className="flex items-center gap-2 p-1.5 bg-slate-200/80 rounded-2xl w-fit">
-        <button
-          onClick={() => setActiveTab('assessment')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
-            activeTab === 'assessment'
-              ? 'bg-white text-brand-800 shadow-sm'
-              : 'text-slate-600 hover:text-slate-900'
-          }`}
-        >
-          <GitCompare className="w-3.5 h-3.5" />
-          <span>Assessment Skill Gaps</span>
-          <span className="text-[10px] bg-brand-100 text-brand-700 px-1.5 py-0.5 rounded-full font-extrabold">
-            {gaps.length}
-          </span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('resume')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
-            activeTab === 'resume'
-              ? 'bg-white text-purple-800 shadow-sm'
-              : 'text-slate-600 hover:text-slate-900'
-          }`}
-        >
-          <FileText className="w-3.5 h-3.5 text-purple-600" />
-          <span>AI Resume ATS & Gap Analyzer</span>
-          <span className="text-[10px] bg-purple-100 text-purple-700 px-1.5 py-0.5 rounded-full font-extrabold uppercase">
-            New
-          </span>
-        </button>
-      </div>
-
-      {/* ==================== TAB 1: ASSESSMENT SKILL GAPS ==================== */}
-      {activeTab === 'assessment' && (
-        <div className="space-y-6">
-          {/* Top 4 Metric Cards */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-sm space-y-1">
-              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Overall Readiness</span>
-              <p className="text-2xl font-extrabold text-brand-700">{report.overallReadinessScore}%</p>
-              <span className="text-[10px] font-bold text-slate-500">{report.readinessLevel}</span>
-            </div>
-
-            <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-sm space-y-1">
-              <span className="text-[11px] font-bold text-accent-700 uppercase tracking-wider">Strong Skills (Met)</span>
-              <p className="text-2xl font-extrabold text-accent-600">{report.strongSkillsCount}</p>
-              <span className="text-[10px] font-semibold text-slate-500">Benchmark satisfied</span>
-            </div>
-
-            <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-sm space-y-1">
-              <span className="text-[11px] font-bold text-amber-700 uppercase tracking-wider">Partial Deficits</span>
-              <p className="text-2xl font-extrabold text-amber-600">{report.partialSkillsCount}</p>
-              <span className="text-[10px] font-semibold text-slate-500">Requires targeted review</span>
-            </div>
-
-            <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-sm space-y-1">
-              <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Missing / Unassessed</span>
-              <p className="text-2xl font-extrabold text-slate-700">{report.missingSkillsCount}</p>
-              <span className="text-[10px] font-semibold text-slate-500">Baseline test needed</span>
-            </div>
-          </div>
-
-          {/* Scikit-Learn Machine Learning Peer Clustering Banner */}
-          {mlData && (
-            <div className="bg-gradient-to-r from-purple-900 to-slate-900 text-white rounded-2xl p-5 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-purple-500/20 text-purple-300 flex items-center justify-center font-bold border border-purple-400/30">
-                  <Cpu className="w-5 h-5" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold text-white">Scikit-Learn Predictive Model</span>
-                    <span className="text-[10px] bg-purple-500/30 text-purple-200 px-2 py-0.5 rounded-full font-mono">
-                      Cohort: {mlData.cohortCluster}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-purple-200/80 mt-0.5">
-                    AI Recommendation: {mlData.recommendation || 'Complete pending roadmap tasks to accelerate readiness.'}
-                  </p>
-                </div>
-              </div>
-              <div className="text-right text-xs shrink-0 bg-white/10 px-3 py-1.5 rounded-xl border border-white/10">
-                <span className="text-slate-300 block text-[10px]">Predicted Success Probability</span>
-                <span className="font-extrabold text-accent-300 text-base">{mlData.predictedReadinessScore}%</span>
-              </div>
-            </div>
-          )}
-
-          {/* Granular Skill Gap Table */}
-          <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-sm space-y-4">
-            <div>
-              <h3 className="text-base font-extrabold text-slate-900">
-                Role Requirements vs Evaluated Proficiency
-              </h3>
-              <p className="text-xs text-slate-500">
-                Sorted by Priority: High Priority deficits must be addressed first in your personalized learning roadmap.
-              </p>
-            </div>
-
-            <div className="space-y-4">
-              {gaps.map((item) => {
-                const current = item.currentScore || 0;
-                const required = item.requiredScore || 70;
-                const status = item.status;
-                const isHighPriority = item.priority === 'High';
-
-                return (
-                  <div
-                    key={item.skillName}
-                    className="p-4 rounded-2xl border border-slate-200 hover:border-slate-300 transition-all space-y-3"
-                  >
-                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
-                      <div className="flex items-center gap-2.5">
-                        <span className="text-sm font-extrabold text-slate-900">{item.skillName}</span>
-                        <span
-                          className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full border ${
-                            status === 'strong'
-                              ? 'bg-accent-50 text-accent-700 border-accent-200'
-                              : status === 'partial'
-                              ? 'bg-amber-50 text-amber-700 border-amber-200'
-                              : 'bg-slate-100 text-slate-600 border-slate-200'
-                          }`}
-                        >
-                          {status === 'strong' ? 'Meets Goal' : status === 'partial' ? `Deficit: ${item.gapScore}%` : 'Unassessed'}
-                        </span>
-                        {item.isMandatory && (
-                          <span className="text-[10px] font-bold text-red-600 bg-red-50 border border-red-100 px-1.5 py-0.5 rounded">
-                            Mandatory
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="flex items-center gap-2 text-xs">
-                        <span className="text-slate-500">
-                          Score: <strong className="text-slate-900">{current}%</strong> / {required}% target
-                        </span>
-                        <span
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded ${
-                            isHighPriority ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-600'
-                          }`}
-                        >
-                          {item.priority} Priority
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Progress bar comparison */}
-                    <div className="relative w-full bg-slate-100 rounded-full h-3 overflow-hidden">
-                      <div
-                        className="absolute top-0 bottom-0 w-0.5 bg-slate-500 z-10"
-                        style={{ left: `${required}%` }}
-                        title={`Required Benchmark: ${required}%`}
-                      />
-                      <div
-                        className={`h-full rounded-full transition-all duration-500 ${
-                          status === 'strong'
-                            ? 'bg-accent-500'
-                            : status === 'partial'
-                            ? 'bg-amber-500'
-                            : 'bg-slate-300'
-                        }`}
-                        style={{ width: `${current}%` }}
-                      />
-                    </div>
-
-                    {/* Recommendation & Action CTA */}
-                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs bg-slate-50 p-3 rounded-xl border border-slate-100">
-                      <p className="text-slate-600 leading-relaxed">
-                        <strong className="text-slate-800">Action:</strong> {item.recommendation}
-                      </p>
-                      <Link
-                        to={`/assessments/${encodeURIComponent(item.skillName.toLowerCase())}`}
-                        className="text-[11px] font-bold text-brand-600 hover:text-brand-800 shrink-0 flex items-center gap-1 hover:underline"
-                      >
-                        Take {item.skillName} Test →
-                      </Link>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <Link
+            to="/roadmap"
+            className="px-4 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-bold transition-all shadow-sm flex items-center gap-1.5"
+          >
+            <Map className="w-4 h-4" />
+            <span>Courses & Roadmap</span>
+          </Link>
+          <Link
+            to="/resume-analyzer"
+            className="px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition-all flex items-center gap-1.5"
+          >
+            <FileText className="w-4 h-4" />
+            <span>Deep Resume Audit</span>
+          </Link>
         </div>
-      )}
+      </div>
 
-      {/* ==================== TAB 2: AI RESUME ATS & GAP ANALYZER ==================== */}
-      {activeTab === 'resume' && (
-        <div className="space-y-6">
-          {/* Resume Upload / Input Card */}
-          <div className="bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-8 shadow-sm space-y-5">
-            <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="p-1.5 bg-purple-100 text-purple-700 rounded-lg">
-                    <FileText className="w-4 h-4" />
-                  </span>
-                  <h2 className="text-lg font-extrabold text-slate-900">
-                    Analyze Resume for {report.careerTitle}
-                  </h2>
-                </div>
-                <p className="text-xs text-slate-500 mt-1">
-                  Evaluate ATS keywords, detect missing role proficiencies, and receive actionable formatting recommendations.
-                </p>
-              </div>
+      {/* Mode Switcher */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-2 inline-flex flex-wrap gap-2 shadow-sm">
+        <button
+          onClick={() => setMode('known')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
+            mode === 'known'
+              ? 'bg-brand-600 text-white shadow-sm'
+              : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          <Target className="w-4 h-4" />
+          I Know My Goal (Direct Gap & Roadmap)
+        </button>
+        <button
+          onClick={() => setMode('discover')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
+            mode === 'discover'
+              ? 'bg-accent-600 text-white shadow-sm'
+              : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          <Compass className="w-4 h-4" />
+          I Don&apos;t Know My Goal Yet (Discover from Resume)
+        </button>
+      </div>
 
-              {/* Sample resume helper */}
-              <button
-                type="button"
-                onClick={handlePasteSampleResume}
-                className="px-3.5 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 shrink-0"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-purple-600" />
-                <span>{copiedSample ? 'Sample Loaded!' : 'Paste Sample MCA Resume'}</span>
-              </button>
+      {/* ==================== MODE 2: DISCOVER GOAL FROM RESUME / SKILLS ==================== */}
+      {mode === 'discover' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="lg:col-span-5 bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-accent-600" />
+                Upload Resume or Enter Your Skills
+              </h2>
             </div>
 
-            {resumeError && (
-              <div className="p-3 bg-red-50 border border-red-200 rounded-xl flex items-center gap-2 text-xs text-red-700">
-                <AlertTriangle className="w-4 h-4 shrink-0 text-red-500" />
-                <span>{resumeError}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleAnalyzeResume} className="space-y-4">
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <label className="text-xs font-bold text-slate-700">
-                    Paste Resume Text or Technical Summary:
-                  </label>
-                  <label className="cursor-pointer inline-flex items-center gap-1 text-[11px] font-bold text-brand-600 hover:text-brand-800">
-                    <UploadCloud className="w-3.5 h-3.5" />
-                    <span>Upload Text File (.txt, .md)</span>
-                    <input
-                      type="file"
-                      accept=".txt,.md,.text"
-                      onChange={handleFileUpload}
-                      className="hidden"
-                    />
-                  </label>
-                </div>
-
-                <textarea
-                  rows="9"
-                  value={resumeText}
-                  onChange={(e) => setResumeText(e.target.value)}
-                  placeholder="Paste your resume contents, technical skills section, or project highlights here..."
-                  className="w-full p-4 bg-slate-50 border border-slate-200 rounded-2xl text-xs sm:text-sm font-mono focus:bg-white focus:outline-none focus:ring-2 focus:ring-purple-500 transition-all leading-relaxed"
+            <form onSubmit={handleDiscoverFromResume} className="space-y-4">
+              <label className="block border-2 border-dashed border-slate-200 hover:border-brand-400 rounded-2xl p-4 text-center cursor-pointer bg-slate-50/70 transition-colors">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".pdf,.docx,.txt,.png,.jpg,.jpeg"
+                  onChange={(e) => setResumeFile(e.target.files?.[0] || null)}
+                  className="hidden"
                 />
-              </div>
+                <UploadCloud className="w-7 h-7 text-brand-600 mx-auto mb-1.5" />
+                <p className="text-xs font-bold text-slate-700">
+                  {resumeFile ? `Selected: ${resumeFile.name}` : 'Click to Upload PDF, DOCX, TXT, or PNG/JPG Resume (OCR)'}
+                </p>
+                <p className="text-[10px] text-slate-400 mt-0.5">Or paste your skills & projects below</p>
+              </label>
+              {resumeFile && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setResumeFile(null);
+                    if (fileInputRef.current) fileInputRef.current.value = '';
+                  }}
+                  className="text-[11px] font-bold text-red-600 hover:underline"
+                >
+                  Remove selected file
+                </button>
+              )}
 
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-1">
-                <span className="text-[11px] text-slate-400">
-                  {resumeText ? `${resumeText.trim().split(/\s+/).length} words detected` : 'No text entered'}
-                </span>
+              <textarea
+                rows={7}
+                value={resumeInput}
+                onChange={(e) => setResumeInput(e.target.value)}
+                placeholder="Paste your resume text or list what you currently know (e.g., Java, SQL, Spring Boot, HTML, CSS, React, Python, Pandas)..."
+                className="w-full p-3.5 bg-slate-50 border border-slate-200 rounded-2xl text-xs text-slate-800 focus:ring-2 focus:ring-accent-500 outline-none"
+              />
 
-                <div className="flex items-center gap-2 w-full sm:w-auto">
-                  {resumeText && (
-                    <button
-                      type="button"
-                      onClick={() => setResumeText('')}
-                      className="px-4 py-2.5 text-xs font-semibold text-slate-500 hover:text-slate-800 transition-colors"
-                    >
-                      Clear
-                    </button>
-                  )}
-                  <button
-                    type="submit"
-                    disabled={analyzingResume || !resumeText.trim()}
-                    className="w-full sm:w-auto px-6 py-2.5 bg-purple-600 hover:bg-purple-700 disabled:bg-slate-300 text-white rounded-xl text-xs font-bold transition-all shadow-md flex items-center justify-center gap-2"
-                  >
-                    <Zap className="w-4 h-4 text-amber-300" />
-                    <span>{analyzingResume ? 'Analyzing Resume with AI...' : 'Analyze Resume with AI'}</span>
-                  </button>
-                </div>
-              </div>
+              {discoveryError && (
+                <p className="text-xs font-semibold text-red-600 bg-red-50 border border-red-200 p-2.5 rounded-xl">
+                  {discoveryError}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                disabled={discovering}
+                className="w-full py-3 px-4 bg-accent-600 hover:bg-accent-700 text-white rounded-xl text-xs font-extrabold transition-all shadow-sm flex items-center justify-center gap-2 disabled:opacity-60"
+              >
+                <Zap className="w-4 h-4" />
+                {discovering ? 'Matching Resume to Industry Careers...' : 'Discover My Best Career Goal & Skill Gaps'}
+              </button>
             </form>
           </div>
 
-          {/* Analysis Results Display */}
-          {resumeAnalysis && (
-            <div className="space-y-6">
-              {/* ATS Match Score Overview Card */}
-              <div className="bg-gradient-to-r from-slate-900 via-purple-950 to-brand-950 rounded-3xl p-6 sm:p-8 text-white shadow-md flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+          <div className="lg:col-span-7 space-y-4">
+            {!discoveryResult ? (
+              <div className="bg-white rounded-3xl border border-slate-200 p-8 text-center space-y-3 h-full flex flex-col items-center justify-center">
+                <Compass className="w-12 h-12 text-slate-300" />
+                <h3 className="text-base font-extrabold text-slate-800">Career Discovery Engine Ready</h3>
+                <p className="text-xs text-slate-500 max-w-md leading-relaxed">
+                  Upload your resume or list your technical skills on the left. AI will identify your strongest matching career paths, show missing skills for each, and let you generate a gap report + roadmap in one click.
+                </p>
+              </div>
+            ) : (
+              <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-5">
                 <div>
-                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 text-xs font-bold text-purple-200 border border-white/10 mb-2">
-                    <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-                    <span>ATS Matching Engine</span>
-                  </div>
-                  <h3 className="text-2xl font-black tracking-tight">
-                    {resumeAnalysis.atsScore}% ATS Match Score
-                  </h3>
-                  <p className="text-xs text-purple-200/90 mt-1">
-                    Suitability rating for <strong>{resumeAnalysis.targetRole}</strong> role •{' '}
-                    <span className="text-accent-300 font-bold">{resumeAnalysis.matchTier}</span>
+                  <p className="text-[11px] font-bold uppercase text-slate-400 tracking-wider">
+                    Detected Skills in Your Resume / Profile
                   </p>
-                </div>
-
-                {/* Score badge */}
-                <div className="bg-white/10 p-4 rounded-2xl border border-white/10 text-center shrink-0 w-full md:w-44">
-                  <span className="text-3xl font-extrabold text-accent-300">
-                    {resumeAnalysis.matchedSkills?.length || 0}
-                  </span>
-                  <span className="text-xs text-slate-300 block font-semibold mt-0.5">
-                    Skills Matched
-                  </span>
-                  <span className="text-[11px] text-red-300 block mt-1">
-                    {resumeAnalysis.missingSkills?.length || 0} Critical Missing
-                  </span>
-                </div>
-              </div>
-
-              {/* Matched vs Missing Skills Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                {/* Matched Skills */}
-                <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-sm space-y-3">
-                  <div className="flex items-center justify-between">
-                    <h4 className="text-xs font-bold text-accent-700 uppercase tracking-wider flex items-center gap-1.5">
-                      <CheckCircle2 className="w-4 h-4 text-accent-600" />
-                      Detected Target Competencies ({resumeAnalysis.matchedSkills?.length || 0})
-                    </h4>
-                    <span className="text-[10px] font-bold bg-accent-50 text-accent-700 px-2 py-0.5 rounded border border-accent-200">
-                      ATS Verified
-                    </span>
-                  </div>
-
-                  {resumeAnalysis.matchedSkills && resumeAnalysis.matchedSkills.length > 0 ? (
-                    <div className="flex flex-wrap gap-2 pt-1">
-                      {resumeAnalysis.matchedSkills.map((skill) => (
+                  <div className="flex flex-wrap gap-1.5 mt-2">
+                    {discoveryResult.detectedCoreSkills?.length > 0 ? (
+                      discoveryResult.detectedCoreSkills.map((sk) => (
                         <span
-                          key={skill}
-                          className="px-3 py-1 bg-accent-50 text-accent-800 rounded-xl text-xs font-semibold border border-accent-200 flex items-center gap-1.5"
+                          key={sk}
+                          className="px-2.5 py-1 rounded-full bg-brand-50 text-brand-700 border border-brand-200 text-[11px] font-bold"
                         >
-                          <Check className="w-3.5 h-3.5 text-accent-600" />
-                          {skill}
+                          ✓ {sk}
                         </span>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="text-xs text-slate-500 italic">No direct core skills detected in resume text.</p>
-                  )}
-                </div>
-
-                {/* Missing Skills */}
-                <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-sm space-y-3">
-                  <div className="flex items-center justify-between">
-                    <h4 className="text-xs font-bold text-red-700 uppercase tracking-wider flex items-center gap-1.5">
-                      <XCircle className="w-4 h-4 text-red-600" />
-                      Missing Role Requirements ({resumeAnalysis.missingSkills?.length || 0})
-                    </h4>
-                    <span className="text-[10px] font-bold bg-red-50 text-red-700 px-2 py-0.5 rounded border border-red-200">
-                      ATS Filter Risk
-                    </span>
-                  </div>
-
-                  {resumeAnalysis.missingSkills && resumeAnalysis.missingSkills.length > 0 ? (
-                    <div className="flex flex-wrap gap-2 pt-1">
-                      {resumeAnalysis.missingSkills.map((m) => {
-                        const skillName = typeof m === 'string' ? m : m.skillName;
-                        return (
-                          <div
-                            key={skillName}
-                            className="px-3 py-1 bg-red-50 text-red-800 rounded-xl text-xs font-semibold border border-red-200 flex items-center gap-2"
-                          >
-                            <span>{skillName}</span>
-                            <Link
-                              to={`/assessments/${encodeURIComponent(skillName.toLowerCase())}`}
-                              className="text-[10px] bg-white text-red-700 px-1.5 py-0.5 rounded border border-red-200 font-bold hover:bg-red-100"
-                              title={`Take ${skillName} technical assessment`}
-                            >
-                              Test →
-                            </Link>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <p className="text-xs text-accent-700 font-bold flex items-center gap-1">
-                      <CheckCircle2 className="w-4 h-4 text-accent-600" />
-                      Outstanding! All required skills are referenced on your resume.
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              {/* Bonus Supporting Skills Detected */}
-              {resumeAnalysis.bonusSkills && resumeAnalysis.bonusSkills.length > 0 && (
-                <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-sm space-y-2">
-                  <h4 className="text-xs font-bold text-brand-700 uppercase tracking-wider flex items-center gap-1.5">
-                    <Award className="w-4 h-4 text-brand-600" />
-                    Supporting Tools & Industry Keywords Detected
-                  </h4>
-                  <div className="flex flex-wrap gap-2 pt-1">
-                    {resumeAnalysis.bonusSkills.map((tool) => (
+                      ))
+                    ) : (
+                      <span className="text-xs text-slate-500">No specific core keywords matched — showing beginner-friendly paths.</span>
+                    )}
+                    {discoveryResult.detectedBonusSkills?.map((b) => (
                       <span
-                        key={tool}
-                        className="px-3 py-1 bg-brand-50 text-brand-800 rounded-xl text-xs font-semibold border border-brand-200"
+                        key={b}
+                        className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-semibold"
                       >
-                        {tool}
+                        + {b}
                       </span>
                     ))}
                   </div>
                 </div>
-              )}
 
-              {/* Actionable ATS Recommendations */}
-              <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-sm space-y-4">
-                <h4 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-purple-600" />
-                  Actionable Resume Optimization Recommendations
-                </h4>
-
-                <div className="space-y-2.5">
-                  {resumeAnalysis.recommendations?.map((rec, i) => (
+                <div className="space-y-3">
+                  <h3 className="text-sm font-extrabold text-slate-900">
+                    Top Recommended Career Goals for You
+                  </h3>
+                  {discoveryResult.recommendations?.map((rec, idx) => (
                     <div
-                      key={i}
-                      className="p-3.5 bg-slate-50 rounded-xl border border-slate-100 text-xs text-slate-700 leading-relaxed flex items-start gap-2.5"
+                      key={rec.careerId}
+                      className={`p-4 rounded-2xl border transition-all ${
+                        idx === 0
+                          ? 'bg-accent-50/40 border-accent-300'
+                          : 'bg-slate-50 border-slate-200'
+                      }`}
                     >
-                      <span className="w-5 h-5 rounded-full bg-purple-100 text-purple-700 font-bold text-[11px] flex items-center justify-center shrink-0 mt-0.5">
-                        {i + 1}
-                      </span>
-                      <span>{rec}</span>
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-slate-900 text-white">
+                              #{idx + 1} Best Fit
+                            </span>
+                            <h4 className="text-sm font-extrabold text-slate-900">{rec.title}</h4>
+                            <span className="text-xs font-extrabold text-accent-700">
+                              {rec.matchPercentage}% Resume Match
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-600 mt-1">{rec.reason}</p>
+                          {rec.missingSkills?.length > 0 && (
+                            <p className="text-[11px] text-amber-700 font-semibold mt-1">
+                              Priority Gaps to Learn: {rec.missingSkills.join(', ')}
+                            </p>
+                          )}
+                        </div>
+
+                        <button
+                          type="button"
+                          disabled={applyingGoal}
+                          onClick={() => handleApplyGoal(rec.careerId)}
+                          className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-bold shrink-0 flex items-center gap-1.5 transition-all shadow-sm"
+                        >
+                          <span>Select Goal & Get Roadmap</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
               </div>
+            )}
+          </div>
+        </div>
+      )}
 
-              {/* AI Executive Review & Critique */}
-              {resumeAnalysis.aiCritique && (
-                <div className="bg-purple-50/60 border border-purple-200 rounded-3xl p-6 shadow-sm space-y-3">
-                  <h4 className="text-xs font-extrabold text-purple-900 uppercase tracking-wider flex items-center gap-1.5">
-                    <Zap className="w-4 h-4 text-purple-600" />
-                    AI Placement Specialist Critique
-                  </h4>
-                  <div className="text-xs sm:text-sm text-purple-950 whitespace-pre-wrap leading-relaxed font-sans">
-                    {resumeAnalysis.aiCritique}
-                  </div>
-                </div>
-              )}
+      {/* ==================== MODE 1: KNOWN GOAL + QUANTITATIVE GAP ANALYSIS ==================== */}
+      {mode === 'known' && (
+        <div className="space-y-6">
+          {/* Quick Inline Goal Switcher */}
+          <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <Target className="w-5 h-5 text-brand-600 shrink-0" />
+              <div>
+                <p className="text-xs font-bold text-slate-800">Active Career Goal for Gap Comparison</p>
+                <p className="text-[11px] text-slate-500">Switch target career anytime to recalculate gaps & roadmap immediately</p>
+              </div>
             </div>
+            <div className="flex items-center gap-2">
+              <select
+                value={selectedCareerId}
+                onChange={(e) => setSelectedCareerId(e.target.value)}
+                className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-brand-500"
+              >
+                <option value="">-- Choose Target Career --</option>
+                {careers.map((c) => (
+                  <option key={c._id} value={c._id}>
+                    {c.title} ({c.category})
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                disabled={!selectedCareerId || applyingGoal}
+                onClick={() => handleApplyGoal(selectedCareerId)}
+                className="px-4 py-2 bg-slate-900 hover:bg-brand-600 text-white rounded-xl text-xs font-bold transition-all disabled:opacity-50"
+              >
+                {applyingGoal ? 'Calculating...' : 'Analyze Gaps'}
+              </button>
+            </div>
+          </div>
+
+          {!report ? (
+            <div className="bg-white rounded-3xl border border-slate-200 p-8 text-center space-y-3">
+              <GitCompare className="w-10 h-10 text-brand-600 mx-auto" />
+              <h3 className="text-base font-extrabold text-slate-900">Select a Career Above or Discover From Resume</h3>
+              <p className="text-xs text-slate-500 max-w-md mx-auto">
+                Choose any target role from the dropdown above and click &quot;Analyze Gaps&quot;, or switch to the &quot;Discover from Resume&quot; tab if you are undecided.
+              </p>
+            </div>
+          ) : (
+            <>
+              {/* Summary Metrics */}
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+                  <p className="text-[11px] font-bold text-slate-500 uppercase">Target Role</p>
+                  <p className="text-sm font-extrabold text-slate-900 mt-1">{report.careerTitle}</p>
+                </div>
+                <div className="bg-accent-50/70 rounded-2xl border border-accent-200 p-4 shadow-sm">
+                  <p className="text-[11px] font-bold text-accent-700 uppercase">Strong Skills</p>
+                  <p className="text-2xl font-extrabold text-accent-800 mt-0.5">{report.strongSkillsCount || 0}</p>
+                </div>
+                <div className="bg-amber-50/70 rounded-2xl border border-amber-200 p-4 shadow-sm">
+                  <p className="text-[11px] font-bold text-amber-700 uppercase">Partial Gaps</p>
+                  <p className="text-2xl font-extrabold text-amber-800 mt-0.5">{report.partialSkillsCount || 0}</p>
+                </div>
+                <div className="bg-slate-100 rounded-2xl border border-slate-200 p-4 shadow-sm">
+                  <p className="text-[11px] font-bold text-slate-600 uppercase">Missing / Unassessed</p>
+                  <p className="text-2xl font-extrabold text-slate-800 mt-0.5">{report.missingSkillsCount || 0}</p>
+                </div>
+              </div>
+
+              {/* Gap Comparison Chart */}
+              <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm">
+                <h3 className="text-sm font-extrabold text-slate-900 mb-1">
+                  Visual Deficit Chart: Current Proficiency vs Benchmark ({report.careerTitle})
+                </h3>
+                <p className="text-[11px] text-slate-500 mb-4">
+                  Each bar compares your verified assessment score against the minimum industry target.
+                </p>
+                <div className="h-72 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={chartData} margin={{ top: 10, right: 16, left: -15, bottom: 10 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                      <XAxis dataKey="skill" tick={{ fontSize: 11, fill: '#475569' }} interval={0} />
+                      <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: '#64748b' }} />
+                      <Tooltip contentStyle={{ borderRadius: '12px', fontSize: '12px' }} />
+                      <Legend wrapperStyle={{ fontSize: '12px' }} />
+                      <Bar dataKey="Current" name="Your Score %" fill="#0284c7" radius={[6, 6, 0, 0]} />
+                      <Bar dataKey="Target" name="Benchmark Target %" fill="#10b981" radius={[6, 6, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+
+              {/* Skill-by-Skill Action Cards */}
+              <div className="space-y-3">
+                <h3 className="text-sm font-extrabold text-slate-900">Priority Skill Deficit Breakdown</h3>
+                {gaps.map((gap) => {
+                  const isStrong = gap.status === 'strong';
+                  const isPartial = gap.status === 'partial';
+                  return (
+                    <div
+                      key={gap.skillName}
+                      className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4"
+                    >
+                      <div className="space-y-1.5 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          {isStrong ? (
+                            <CheckCircle2 className="w-4 h-4 text-accent-600" />
+                          ) : isPartial ? (
+                            <AlertTriangle className="w-4 h-4 text-amber-500" />
+                          ) : (
+                            <HelpCircle className="w-4 h-4 text-slate-400" />
+                          )}
+                          <span className="text-sm font-extrabold text-slate-900">{gap.skillName}</span>
+                          <span
+                            className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full border uppercase ${
+                              isStrong
+                                ? 'bg-accent-50 text-accent-700 border-accent-200'
+                                : isPartial
+                                ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                : 'bg-red-50 text-red-700 border-red-200'
+                            }`}
+                          >
+                            {isStrong ? 'Strong (Goal Met)' : isPartial ? `Gap: -${gap.gapScore}%` : 'Missing / Unassessed'}
+                          </span>
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-600">
+                            Priority: {gap.priority}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-600">{gap.recommendation}</p>
+                        <div className="w-full max-w-md bg-slate-100 rounded-full h-2 overflow-hidden mt-1">
+                          <div
+                            className={`h-2 rounded-full ${
+                              isStrong ? 'bg-accent-500' : isPartial ? 'bg-amber-500' : 'bg-slate-300'
+                            }`}
+                            style={{ width: `${gap.currentScore || 0}%` }}
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <div className="text-right mr-1">
+                          <p className="text-xs font-extrabold text-slate-900">
+                            {gap.currentScore || 0}% <span className="text-slate-400 font-semibold">/ {gap.requiredScore}%</span>
+                          </p>
+                          <p className="text-[10px] text-slate-500">{gap.currentLevel}</p>
+                        </div>
+                        <Link
+                          to={`/study-material?skill=${encodeURIComponent(gap.skillName)}`}
+                          className="px-3 py-2 rounded-xl text-xs font-bold bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 flex items-center gap-1 transition-all"
+                          title="Open Notes & YouTube Tutorials"
+                        >
+                          <Youtube className="w-3.5 h-3.5" />
+                          <span>Study</span>
+                        </Link>
+                        <button
+                          onClick={() => navigate(`/assessments/${encodeURIComponent(gap.skillName.toLowerCase())}`)}
+                          className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+                            isStrong
+                              ? 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                              : 'bg-brand-600 hover:bg-brand-700 text-white shadow-sm'
+                          }`}
+                        >
+                          <Award className="w-3.5 h-3.5" />
+                          <span>{isStrong ? 'Retest' : 'Take Test'}</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
           )}
         </div>
       )}

@@ -4,6 +4,8 @@ const SkillProfile = require('../models/SkillProfile');
 const SkillGapReport = require('../models/SkillGapReport');
 const LearningRoadmap = require('../models/LearningRoadmap');
 const AssessmentAttempt = require('../models/AssessmentAttempt');
+const MockInterview = require('../models/MockInterview');
+const JobListing = require('../models/JobListing');
 
 // @desc    Get consolidated overview for Student Dashboard
 // @route   GET /api/dashboard/overview
@@ -12,17 +14,23 @@ const getDashboardOverview = async (req, res, next) => {
   try {
     const studentId = req.user._id;
 
-    // Fetch student profile
     const studentProfile = await StudentProfile.findOne({ student: studentId }).populate('targetCareer');
     const skillProfile = await SkillProfile.findOne({ student: studentId });
     const activeRoadmap = await LearningRoadmap.findOne({ student: studentId, isActive: true });
     const latestGapReport = await SkillGapReport.findOne({ student: studentId }).sort({ calculatedAt: -1 });
-    const recentAttempts = await AssessmentAttempt.find({ student: studentId })
+    const allAttempts = await AssessmentAttempt.find({ student: studentId })
       .select('-answers')
       .sort({ createdAt: -1 })
+      .limit(12);
+    const completedInterviews = await MockInterview.find({
+      student: studentId,
+      status: 'completed',
+    })
+      .select('targetRole interviewType overallScore technicalScore communicationScore completedAt')
+      .sort({ completedAt: -1 })
       .limit(5);
+    const savedJobsCount = await JobListing.countDocuments({ bookmarkedBy: studentId });
 
-    // Compute skills statistics
     const assessedSkills = skillProfile ? skillProfile.skills : [];
     const assessedCount = assessedSkills.length;
     let averageSkillScore = 0;
@@ -31,7 +39,16 @@ const getDashboardOverview = async (req, res, next) => {
       averageSkillScore = Math.round(sum / assessedCount);
     }
 
-    // Determine onboarding status
+    const recentAttempts = allAttempts.slice(0, 5);
+    const assessmentTrend = [...allAttempts]
+      .reverse()
+      .map((a, idx) => ({
+        attemptLabel: `#${idx + 1} ${a.skill.split(' ')[0]}`,
+        skill: a.skill,
+        score: a.scorePercentage,
+        date: new Date(a.createdAt).toLocaleDateString('en-IN', { month: 'short', day: 'numeric' }),
+      }));
+
     const hasCareer = !!(studentProfile && studentProfile.targetCareer);
     const hasAssessments = assessedCount > 0;
     const hasRoadmap = !!(activeRoadmap && activeRoadmap.phases && activeRoadmap.phases.length > 0);
@@ -93,6 +110,21 @@ const getDashboardOverview = async (req, res, next) => {
             }
           : null,
         recentAttempts,
+        assessmentTrend,
+        mockInterviews: {
+          count: completedInterviews.length,
+          latestScore: completedInterviews[0]?.overallScore ?? null,
+          latestRole: completedInterviews[0]?.targetRole ?? null,
+          history: completedInterviews,
+        },
+        savedJobsCount,
+        resumeSummary: studentProfile?.latestResumeAnalysis?.atsScore
+          ? {
+              atsScore: studentProfile.latestResumeAnalysis.atsScore,
+              targetRole: studentProfile.latestResumeAnalysis.targetRole,
+              matchTier: studentProfile.latestResumeAnalysis.matchTier,
+            }
+          : null,
         onboarding: {
           needsOnboarding,
           step: onboardingStep,

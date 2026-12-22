@@ -51,7 +51,12 @@ const updateStudentProfile = async (req, res, next) => {
     if (bio !== undefined) profileUpdates.bio = bio;
     if (githubUrl !== undefined) profileUpdates.githubUrl = githubUrl;
     if (linkedinUrl !== undefined) profileUpdates.linkedinUrl = linkedinUrl;
-    if (learningPace) profileUpdates.learningPace = learningPace;
+    if (learningPace) {
+      profileUpdates.learningPace = learningPace;
+      if (learningPace.includes('Accelerated')) profileUpdates.preferredStudyHoursPerWeek = 16;
+      else if (learningPace.includes('Casual')) profileUpdates.preferredStudyHoursPerWeek = 5;
+      else profileUpdates.preferredStudyHoursPerWeek = 10;
+    }
 
     const updatedProfile = await StudentProfile.findOneAndUpdate(
       { student: req.user._id },

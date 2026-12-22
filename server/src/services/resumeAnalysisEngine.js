@@ -1,4 +1,8 @@
-const https = require('https');
+const path = require('path');
+const pdfParseModule = require('pdf-parse');
+const mammoth = require('mammoth');
+const { createWorker } = require('tesseract.js');
+const { callGemini } = require('./geminiClient');
 
 // Comprehensive Technical Skills & Keywords Dictionary
 const SKILL_PATTERNS = {
@@ -44,13 +48,12 @@ const SKILL_PATTERNS = {
   },
 };
 
-// Additional bonus industry tools and developer keywords
 const BONUS_TOOL_PATTERNS = [
   { name: 'Git & GitHub', pattern: /\b(git|github|version control)\b/i },
   { name: 'REST APIs', pattern: /\b(rest|restful|api|endpoints)\b/i },
-  { name: 'Node.js', pattern: /\b(node|nodejs|node\.js|express|expressjs)\b/i },
+  { name: 'Node.js / Express', pattern: /\b(node|nodejs|node\.js|express|expressjs)\b/i },
   { name: 'Docker', pattern: /\bdocker\b/i },
-  { name: 'AWS Cloud', pattern: /\b(aws|amazon web services|ec2|s3)\b/i },
+  { name: 'AWS / Cloud', pattern: /\b(aws|amazon web services|ec2|s3|vercel|render|azure|gcp)\b/i },
   { name: 'CI/CD Pipelines', pattern: /\b(ci\/cd|github actions|jenkins)\b/i },
   { name: 'Unit Testing', pattern: /\b(testing|jest|mocha|junit|pytest)\b/i },
   { name: 'Microservices', pattern: /\bmicroservices?\b/i },
@@ -58,14 +61,94 @@ const BONUS_TOOL_PATTERNS = [
   { name: 'Linux / Bash', pattern: /\b(linux|ubuntu|bash|shell)\b/i },
 ];
 
+const runOcrOnImageBuffer = async (imgBuffer) => {
+  const worker = await createWorker('eng');
+  try {
+    const result = await worker.recognize(imgBuffer);
+    return (result?.data?.text || '').trim();
+  } finally {
+    await worker.terminate().catch(() => {});
+  }
+};
+
 /**
- * Extracts skills from raw text
+ * Extract plain text from uploaded PDF (text + automatic OCR fallback for scanned PDFs), DOCX, PNG/JPG image, or TXT buffer
+ */
+const extractTextFromUploadedFile = async (file) => {
+  if (!file || !file.buffer) {
+    throw new Error('No uploaded file buffer provided.');
+  }
+
+  const ext = path.extname(file.originalname || '').toLowerCase();
+
+  if (['.png', '.jpg', '.jpeg', '.webp'].includes(ext) || file.mimetype?.startsWith('image/')) {
+    const ocrText = await runOcrOnImageBuffer(file.buffer);
+    if (ocrText.length < 20) {
+      throw new Error('Could not extract readable text from uploaded resume image. Please upload a clearer image or PDF.');
+    }
+    return ocrText;
+  }
+
+  if (ext === '.pdf' || file.mimetype === 'application/pdf') {
+    let extracted = '';
+    if (typeof pdfParseModule === 'function') {
+      const parsed = await pdfParseModule(file.buffer);
+      extracted = parsed?.text || '';
+    } else if (pdfParseModule && typeof pdfParseModule.PDFParse === 'function') {
+      const parser = new pdfParseModule.PDFParse({ data: file.buffer });
+      try {
+        const result = await parser.getText();
+        extracted = result?.text || '';
+        const cleanedQuick = extracted.replace(/--\s*\d+\s*of\s*\d+\s*--/gi, '').trim();
+        if (cleanedQuick.length < 25 && typeof parser.getScreenshot === 'function') {
+          // Scanned PDF fallback: render first 2 pages and run Tesseract OCR
+          const screenshots = await parser.getScreenshot({ scale: 1.6 });
+          const pages = (screenshots?.pages || []).slice(0, 2);
+          const ocrChunks = [];
+          for (const page of pages) {
+            if (page?.data) {
+              const txt = await runOcrOnImageBuffer(Buffer.from(page.data));
+              if (txt) ocrChunks.push(txt);
+            }
+          }
+          extracted = ocrChunks.join('\n').trim();
+        }
+      } finally {
+        await parser.destroy().catch(() => {});
+      }
+    } else {
+      throw new Error('PDF parser library is misconfigured on server.');
+    }
+
+    const cleaned = extracted.replace(/--\s*\d+\s*of\s*\d+\s*--/gi, '').trim();
+    if (cleaned.length < 20) {
+      throw new Error(
+        'Could not extract selectable or OCR text from this PDF. Please upload a clearer PDF/DOCX or paste your resume text.'
+      );
+    }
+    return cleaned;
+  }
+
+  if (
+    ext === '.docx' ||
+    file.mimetype === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+  ) {
+    const result = await mammoth.extractRawText({ buffer: file.buffer });
+    return (result.value || '').trim();
+  }
+
+  // Fallback for .txt, .md, .csv
+  return file.buffer.toString('utf8').trim();
+};
+
+/**
+ * Extracts technical & bonus developer skills from raw text
  */
 const extractSkills = (text) => {
   const detectedCore = new Set();
   const detectedBonus = new Set();
 
-  Object.entries(SKILL_PATTERNS).forEach(([skillKey, def]) => {
+  Object.entries(SKILL_PATTERNS).forEach(([, def]) => {
     for (const pat of def.patterns) {
       if (pat.test(text)) {
         detectedCore.add(def.canonical);
@@ -87,77 +170,178 @@ const extractSkills = (text) => {
 };
 
 /**
- * Call Gemini API for deep qualitative resume review if key is available
+ * Audit resume structural sections & formatting quality
  */
-const getGeminiResumeCritique = async (apiKey, resumeText, targetRole, matched, missing) => {
-  return new Promise((resolve) => {
-    const prompt = `Act as an expert technical recruiter and ATS specialist for MCA/Engineering college placements.
+const evaluateResumeSections = (resumeText, bonusSkills) => {
+  const textLower = resumeText.toLowerCase();
+
+  const hasContact = /@|phone|\+\d{2}|linkedin\.com|github\.com/i.test(resumeText);
+  const hasLinks = /github\.com|linkedin\.com|portfolio|vercel\.app|netlify\.app/i.test(resumeText);
+  const hasEducation = /\b(mca|bca|b\.tech|b\.e|bsc|degree|university|college|cgpa|gpa|education)\b/i.test(textLower);
+  const hasProjects = /\b(project|projects|built|developed|architected|implemented|application)\b/i.test(textLower);
+  const hasExperienceOrCerts = /\b(intern|internship|experience|worked|certification|certified|hackathon)\b/i.test(textLower);
+  const hasQuantifiedMetrics = /\b\d+%|\b\d+x\b|\b\d+\+\s*(users|requests|endpoints|questions|hours)/i.test(resumeText);
+
+  return [
+    {
+      section: 'Contact & Portfolio Links',
+      status: hasContact && hasLinks ? 'present' : hasContact ? 'partial' : 'missing',
+      tip: hasLinks
+        ? 'Great — contact details and GitHub/LinkedIn links detected.'
+        : 'Add clickable GitHub, LinkedIn, and live project demo URLs right under your header.',
+    },
+    {
+      section: 'Education & Academic Credentials',
+      status: hasEducation ? 'present' : 'missing',
+      tip: hasEducation
+        ? 'Academic qualification section detected cleanly.'
+        : 'Include your MCA/B.Tech degree, institution, graduation year, and CGPA (if >= 7.0).',
+    },
+    {
+      section: 'Technical Skills Matrix',
+      status: bonusSkills.length >= 2 ? 'present' : 'partial',
+      tip:
+        bonusSkills.length >= 2
+          ? 'Grouped tools and frameworks strengthen recruiter scanning.'
+          : 'Group skills clearly into Languages, Frameworks, Databases, and Developer Tools (Git, Postman, Docker).',
+    },
+    {
+      section: 'Projects Showcase',
+      status: hasProjects ? 'present' : 'missing',
+      tip: hasProjects
+        ? 'Project work found. Highlight architecture, tech stack, and live links.'
+        : 'Add 2-3 end-to-end projects with clear problem statement, tech stack, and GitHub repo links.',
+    },
+    {
+      section: 'Experience / Internships / Certifications',
+      status: hasExperienceOrCerts ? 'present' : 'missing',
+      tip: hasExperienceOrCerts
+        ? 'Experience or certifications detected.'
+        : 'Add internship training, open-source contributions, hackathons, or verified technical certifications.',
+    },
+    {
+      section: 'Quantified Impact & Action Verbs',
+      status: hasQuantifiedMetrics ? 'present' : 'partial',
+      tip: hasQuantifiedMetrics
+        ? 'Measurable impact metrics detected in project bullets.'
+        : 'Use metrics in bullets (e.g., "Reduced API latency by 35%", "Built 12+ REST endpoints with JWT auth").',
+    },
+  ];
+};
+
+/**
+ * Recommend Top matching Career Paths from a student's resume or self-reported skill list
+ */
+const recommendCareersFromResume = (resumeText, allCareers = []) => {
+  const { coreSkills, bonusSkills } = extractSkills(resumeText);
+  const coreLower = coreSkills.map((s) => s.toLowerCase());
+
+  const ranked = allCareers.map((career) => {
+    const reqs = career.requiredSkills || [];
+    let matched = [];
+    let missingMandatory = [];
+    let weightedMatch = 0;
+    let totalWeight = 0;
+
+    reqs.forEach((req) => {
+      const w = req.weight || 3;
+      totalWeight += w;
+      if (coreLower.includes(req.skillName.toLowerCase())) {
+        matched.push(req.skillName);
+        weightedMatch += w;
+      } else if (req.isMandatory) {
+        missingMandatory.push(req.skillName);
+      }
+    });
+
+    let matchScore = totalWeight > 0 ? Math.round((weightedMatch / totalWeight) * 100) : 0;
+    if (bonusSkills.length >= 2 && matched.length > 0) {
+      matchScore = Math.min(98, matchScore + 5);
+    }
+
+    return {
+      careerId: career._id,
+      slug: career.slug,
+      title: career.title,
+      category: career.category,
+      demandLevel: career.demandLevel,
+      salaryRange: career.salaryRange,
+      matchPercentage: matchScore,
+      matchedSkills: matched,
+      missingSkills: missingMandatory,
+      reason:
+        matched.length > 0
+          ? `Matches ${matched.length}/${reqs.length} target skills (${matched.join(', ')}).`
+          : 'Entry-level path you can build toward with focused foundation modules.',
+    };
+  });
+
+  ranked.sort((a, b) => b.matchPercentage - a.matchPercentage);
+  return {
+    detectedCoreSkills: coreSkills,
+    detectedBonusSkills: bonusSkills,
+    recommendations: ranked.slice(0, 3),
+    allRanked: ranked,
+  };
+};
+
+/**
+ * Call Gemini API for structured critique + bullet rewrites + suggested additions
+ */
+const getGeminiStructuredResumeReview = async (apiKey, resumeText, targetRole, matched, missing) => {
+  const prompt = `Act as a Senior Technical Recruiter & ATS Optimization Expert for MCA & CS campus placements.
 Target Role: ${targetRole}
-Matched Skills: ${matched.join(', ') || 'None'}
+Matched Skills in Resume: ${matched.join(', ') || 'None'}
 Missing Role Requirements: ${missing.join(', ') || 'None'}
 
-Resume Excerpt:
-${resumeText.slice(0, 1500)}
+Resume Content:
+${resumeText.slice(0, 2200)}
 
-Provide a concise, high-value 3-point actionable critique:
-1. Executive Assessment (1-2 sentences on suitability for ${targetRole})
-2. Exact Keywords to insert into technical skills & project sections
-3. Recommended High-Impact Project or Bullet Point formulation.
-Keep response direct and formatted in clean markdown.`;
+Return ONLY valid JSON matching this exact structure:
+{
+  "aiCritique": "Markdown string (concise 3-part review: Executive Assessment, Missing Keywords Strategy, Placement Readiness Tip)",
+  "suggestedAdditions": ["Concrete thing to add #1", "Concrete thing to add #2", "Concrete thing to add #3", "Concrete thing to add #4"],
+  "bulletRewrites": [
+    { "before": "Weak or typical bullet phrasing from resume (or generic bullet)", "after": "Strong Action + Tech + Quantified Impact rewrite tailored for ${targetRole}" },
+    { "before": "Second project or skill statement", "after": "Upgraded ATS-friendly rewrite with target keywords" }
+  ]
+}`;
 
-    const payload = JSON.stringify({
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      generationConfig: { temperature: 0.5, maxOutputTokens: 600 },
+  try {
+    const raw = await callGemini({
+      apiKey,
+      prompt,
+      temperature: 0.4,
+      maxOutputTokens: 1500,
+      timeoutMs: 18000,
+      responseMimeType: 'application/json',
     });
-
-    const url = new URL(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`);
-    const req = https.request(
-      url,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) },
-        timeout: 5000,
-      },
-      (res) => {
-        let data = '';
-        res.on('data', (c) => (data += c));
-        res.on('end', () => {
-          try {
-            if (res.statusCode >= 200 && res.statusCode < 300) {
-              const parsed = JSON.parse(data);
-              const text = parsed?.candidates?.[0]?.content?.parts?.[0]?.text;
-              if (text) return resolve(text);
-            }
-            resolve(null);
-          } catch (e) {
-            resolve(null);
-          }
-        });
-      }
-    );
-
-    req.on('error', () => resolve(null));
-    req.on('timeout', () => {
-      req.destroy();
-      resolve(null);
-    });
-    req.write(payload);
-    req.end();
-  });
+    const cleaned = raw.replace(/```json|```/g, '').trim();
+    return JSON.parse(cleaned);
+  } catch (err) {
+    console.warn('Gemini resume structured review fallback:', err.message);
+    return null;
+  }
 };
 
 /**
  * Main Resume Analysis Engine
  */
-const analyzeResumeAgainstCareer = async (resumeText, careerPath, apiKey = null) => {
+const analyzeResumeAgainstCareer = async (
+  resumeText,
+  careerPath,
+  apiKey = null,
+  allCareers = [],
+  fileName = ''
+) => {
   if (!resumeText || resumeText.trim().length < 20) {
     throw new Error('Please provide substantial resume text (minimum 20 characters).');
   }
 
   const wordCount = resumeText.trim().split(/\s+/).length;
   const { coreSkills, bonusSkills } = extractSkills(resumeText);
+  const sectionChecks = evaluateResumeSections(resumeText, bonusSkills);
 
-  // Compare against CareerPath required skills
   const requiredSkills = careerPath.requiredSkills || [];
   const matchedSkills = [];
   const missingSkills = [];
@@ -183,12 +367,10 @@ const analyzeResumeAgainstCareer = async (resumeText, careerPath, apiKey = null)
     }
   });
 
-  // Calculate ATS Match Score
-  // Mandatory skills carry 70% weight, overall skills carry 30% weight
+  // 70% mandatory + 30% overall + bonus tools
   const mandatoryRatio = mandatoryTotal > 0 ? mandatoryMatched / mandatoryTotal : 0;
   const totalRatio = requiredSkills.length > 0 ? matchedSkills.length / requiredSkills.length : 0;
   let atsScore = Math.round(mandatoryRatio * 70 + totalRatio * 30);
-  // Add small bonus for supporting tools (Git, REST APIs, etc.)
   if (bonusSkills.length >= 3) atsScore = Math.min(100, atsScore + 5);
 
   let matchTier = 'Low ATS Match';
@@ -196,40 +378,38 @@ const analyzeResumeAgainstCareer = async (resumeText, careerPath, apiKey = null)
   else if (atsScore >= 60) matchTier = 'Good Match (Needs Refinement)';
   else if (atsScore >= 40) matchTier = 'Moderate Match (Gaps Detected)';
 
-  // Generate actionable recommendations
   const recommendations = [];
+  const missingMandatory = missingSkills.filter((m) => m.isMandatory).map((m) => m.skillName);
 
-  if (missingSkills.length > 0) {
-    const missingMandatory = missingSkills.filter((m) => m.isMandatory).map((m) => m.skillName);
-    if (missingMandatory.length > 0) {
-      recommendations.push(
-        `Critical ATS Alert: Add explicit mentions and projects involving [${missingMandatory.join(', ')}] to your resume skills section.`
-      );
-    }
+  if (missingMandatory.length > 0) {
+    recommendations.push(
+      `Critical ATS Alert: Explicitly add and demonstrate [${missingMandatory.join(', ')}] across your Skills & Projects sections.`
+    );
   }
-
   if (wordCount < 150) {
     recommendations.push(
-      'Resume content appears brief. Expand on technical project descriptions using the Action + Tech + Impact format.'
+      'Resume appears too short. Expand technical project bullets using the Action Verb + Tech Stack + Measurable Impact formula.'
     );
   } else {
     recommendations.push(
-      'Ensure every project bullet point specifies the exact tools and measurable outcome (e.g. "Built with React & Node.js, achieving 99% test pass rate").'
+      'Quantify engineering results in every project bullet (e.g., latency reduction, test coverage %, or concurrent users supported).'
     );
   }
-
   if (!bonusSkills.includes('Git & GitHub')) {
-    recommendations.push('Include GitHub profile links and version control (Git) experience for campus placement shortlisting.');
+    recommendations.push('Include GitHub repository URLs and Git workflow collaboration details.');
   }
-
   if (!bonusSkills.includes('REST APIs')) {
-    recommendations.push('Highlight experience designing or consuming RESTful APIs in your technical projects.');
+    recommendations.push('Highlight RESTful API architecture, JWT authentication, and endpoint validation experience.');
   }
 
-  // Attempt Gemini AI summary if configured
-  let aiCritique = null;
-  if (apiKey) {
-    aiCritique = await getGeminiResumeCritique(
+  // Career recommendations from resume
+  const recommendedCareers =
+    allCareers.length > 0 ? recommendCareersFromResume(resumeText, allCareers).recommendations : [];
+
+  // Attempt Gemini structured critique
+  let geminiData = null;
+  if (apiKey && apiKey.trim() !== '') {
+    geminiData = await getGeminiStructuredResumeReview(
       apiKey,
       resumeText,
       careerPath.title,
@@ -238,14 +418,35 @@ const analyzeResumeAgainstCareer = async (resumeText, careerPath, apiKey = null)
     );
   }
 
-  if (!aiCritique) {
-    aiCritique = `### AI Resume Evaluation for ${careerPath.title}
-- **Suitability:** Your resume demonstrates familiarity with **${matchedSkills.join(', ') || 'foundational concepts'}**, representing an ATS match score of **${atsScore}%**.
-- **Keyword Deficit:** To pass automated recruiter filters, explicitly integrate missing core competencies: **${missingSkills.map((m) => m.skillName).join(', ') || 'None'}**.
-- **Recommended Action:** Complete the skill assessment for your missing competencies and reflect verified scores in your technical achievements.`;
-  }
+  const suggestedAdditions = geminiData?.suggestedAdditions || [
+    missingMandatory.length > 0
+      ? `Add a dedicated project using ${missingMandatory.slice(0, 2).join(' & ')} to eliminate mandatory ATS gaps.`
+      : `Add system design / deployment details (Docker, CI/CD, cloud hosting) to stand out in ${careerPath.title} shortlisting.`,
+    'Add a concise 2-line Professional Summary at the top tailored specifically to ' + careerPath.title + ' roles.',
+    'Include live deployed demo links alongside GitHub repository links under each project.',
+    'List verified technical assessment badges, coding profiles (LeetCode/HackerRank), or hackathon achievements.',
+  ];
+
+  const bulletRewrites = geminiData?.bulletRewrites || [
+    {
+      before: 'Built a web application using React and backend APIs for student management.',
+      after: `Engineered a full-stack ${careerPath.title} platform using ${matchedSkills.slice(0, 3).join(', ') || 'modern web technologies'}, cutting manual tracking overhead by 45% with JWT security and modular REST APIs.`,
+    },
+    {
+      before: 'Worked on database tables and queries for the project.',
+      after: `Designed normalized database schemas and optimized query indexing in ${missingMandatory.includes('SQL') ? 'SQL & NoSQL' : 'MongoDB/SQL'}, improving data retrieval response times under load.`,
+    },
+  ];
+
+  const aiCritique =
+    geminiData?.aiCritique ||
+    `### AI Resume Evaluation for ${careerPath.title}
+- **Suitability:** Your resume shows competency in **${matchedSkills.join(', ') || 'foundational technologies'}**, achieving an ATS match score of **${atsScore}%**.
+- **Keyword & Section Gaps:** To pass automated recruiter screening, explicitly add **${missingSkills.map((m) => m.skillName).join(', ') || 'quantified project metrics'}**.
+- **Next Step:** Take the Skill Assessments for any missing items and use the suggested bullet upgrades below.`;
 
   return {
+    fileName,
     atsScore,
     matchTier,
     targetRole: careerPath.title,
@@ -253,10 +454,19 @@ const analyzeResumeAgainstCareer = async (resumeText, careerPath, apiKey = null)
     matchedSkills,
     missingSkills,
     bonusSkills,
+    sectionChecks,
     recommendations,
+    suggestedAdditions,
+    bulletRewrites,
+    recommendedCareers,
     aiCritique,
     analyzedAt: new Date(),
   };
 };
 
-module.exports = { analyzeResumeAgainstCareer, extractSkills };
+module.exports = {
+  analyzeResumeAgainstCareer,
+  extractSkills,
+  extractTextFromUploadedFile,
+  recommendCareersFromResume,
+};

@@ -19,7 +19,7 @@
 
 ## 📌 Problem Statement & 5W Framework
 
-Empirical academic surveys highlight that **over 78% of graduating MCA and engineering students cannot accurately self-assess their technical competency** against real-world industry benchmarks.
+Many graduating MCA and engineering students lack an objective, structured way to benchmark their technical competencies against real-world hiring expectations.
 
 - **Who:** Final-year MCA and technical students preparing for industry transitions.
 - **What:** Absence of an objective, data-driven system to benchmark technical skills and generate structured roadmaps.
@@ -46,7 +46,7 @@ Empirical academic surveys highlight that **over 78% of graduating MCA and engin
    - Comprehensive post-test review detailing student choices, correct answers, and conceptual explanations.
 
 4. **Career Goal Selection**
-   - 6 Curated Career Pathways: Full Stack Developer, Frontend Developer, Backend Developer, Java Developer, Python Developer, Data Analyst.
+   - 18+ Curated Career Pathways across Web/Full Stack, Backend, AI/ML, Data Science, Core SDE, Cloud/DevOps, Cybersecurity, Mobile, QA, and DBA — plus an AI-assisted **Custom Career Goal Builder**.
    - Transparent compensation benchmarks, demand tiers, and required skill profiles.
 
 5. **Quantitative Skill Gap Analysis**
@@ -78,10 +78,10 @@ Empirical academic surveys highlight that **over 78% of graduating MCA and engin
 
 | Layer | Technologies Used |
 | :--- | :--- |
-| **Frontend** | React 18, Vite, Tailwind CSS, React Router v6, Axios, Lucide React Icons |
-| **Backend** | Node.js, Express.js, REST API Architecture, JWT, bcryptjs, Helmet, CORS, Express-Rate-Limit |
-| **Database** | MongoDB, Mongoose ODM (Zero-config embedded In-Memory MongoDB + MongoDB Atlas support) |
-| **AI / ML** | Python 3, Flask, Scikit-learn (RandomForest, KMeans), Google Gemini 1.5 Flash API, RAG Knowledge Base |
+| **Frontend** | React 18, Vite, Tailwind CSS, Recharts, React Router v6, Axios, Lucide React Icons |
+| **Backend** | Node.js, Express.js, REST API Architecture, JWT, bcryptjs, Multer, pdf-parse, Mammoth, Nodemailer |
+| **Database** | MongoDB, Mongoose ODM (Local MongoDB / MongoDB Atlas + embedded In-Memory fallback) |
+| **AI / ML** | Python 3, Flask, Scikit-learn / NumPy ML Engine, Google Gemini (`gemini-3.5-flash-lite`), Web Speech API |
 | **DevOps** | Git, Vercel/Netlify (Frontend), Render/Railway (Backend & AI Microservice) |
 
 ---
@@ -109,25 +109,19 @@ ChatMessages            -> User questions and assistant advice with context snap
 - **Node.js** (v18+ recommended)
 - **Python** (v3.10+ recommended)
 
-### 2. Fast Demo Account
-To test the application immediately without registration:
-- **Email:** `harsh.shukla@mca.edu`
-- **Password:** `StudentPulse2026!`
-*(Or click the "Fill Demo Credentials" button on the Sign In page!)*
+### 2. Running Locally
 
----
-
-### 3. Running the Backend Server
+#### Backend Server
 ```bash
 cd server
 npm install
+# Configure server/.env (see server/.env.example for MongoDB, JWT, Gemini, Brevo)
 npm start
 ```
 - **Backend Port:** `http://localhost:5000`
 - **Health Check:** `http://localhost:5000/api/health`
-- *Note:* If no `MONGODB_URI` is provided in `.env`, the server automatically spins up an embedded in-memory MongoDB instance.
 
-### 4. Running the Python AI Microservice (Optional)
+#### Python AI Microservice
 ```bash
 cd ai_service
 pip install -r requirements.txt
@@ -136,7 +130,7 @@ python app.py
 - **AI Microservice Port:** `http://localhost:5001`
 - **Health Check:** `http://localhost:5001/health`
 
-### 5. Running the Frontend Client
+#### Frontend Client
 ```bash
 cd client
 npm install
@@ -146,34 +140,27 @@ npm run dev
 
 ---
 
+## ☁️ Production Deployment Guide
+
+1. **Database (MongoDB Atlas):**
+   - Create a free MongoDB Atlas cluster, allow network access (`0.0.0.0/0` for Render), and copy the connection string as `MONGODB_URI`.
+2. **Backend + Python ML Service (Render Blueprint via `render.yaml`):**
+   - Connect your GitHub repository in Render → **New → Blueprint** (reads root `render.yaml`).
+   - Fill secrets in Render dashboard: `MONGODB_URI`, `GEMINI_API_KEY`, `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, and `CLIENT_URL` (your deployed Vercel URL).
+3. **Frontend (Vercel / Netlify):**
+   - Import the `client` directory (`Build Command: npm run build`, `Output Directory: dist`).
+   - Set environment variable `VITE_API_BASE_URL=https://<your-render-backend>.onrender.com/api`.
+   - `client/vercel.json` and `client/public/_redirects` handle client-side SPA routing rewrites automatically.
+
+---
+
 ## 🧪 Automated Testing
 
-StudentPulse AI includes an automated end-to-end test suite (`test_e2e.js`) validating all 16 core requirements:
+StudentPulse AI includes an automated end-to-end test suite (`test_e2e.js`) validating all 37 assertions across authentication (Email OTP), career paths, custom goals, 70 MCQs, unlimited study search, resume PDF audit, mock interviews, placement jobs, ML predictions, AI Mentor, and Admin CRUD:
 
 ```bash
 node test_e2e.js
-```
-
-**Results:**
-```
-✅ PASS: Backend API Health Check (/api/health)
-✅ PASS: Student Registration & JWT Generation (/api/auth/register)
-✅ PASS: Protected Route Auth Check (/api/auth/me)
-✅ PASS: Retrieve Career Catalog (/api/careers)
-✅ PASS: Set Career Goal to "Full Stack Developer" (/api/careers/select)
-✅ PASS: Retrieve Assessment Questions without exposing answers (/api/assessments/javascript)
-✅ PASS: Security: Correct Option Id hidden from client
-✅ PASS: Submit Assessment & Validate Score: 25% (Novice)
-✅ PASS: Retrieve Granular Attempt Review with Explanations (/api/assessments/results/:id)
-✅ PASS: Compute Skill Gap Analysis for Full Stack Developer (/api/skills/gap-analysis)
-✅ PASS: Personalized 4-Phase Learning Roadmap (/api/roadmaps)
-✅ PASS: Task Marked Completed: "Master React Fundamentals" (8% roadmap progress)
-✅ PASS: ML Predictive Intelligence: Cohort "Core Competency Builder" (Score: 36.1%)
-✅ PASS: AI Career Assistant Grounded Contextual Reply (/api/chat/message)
-✅ PASS: Conversation History Persistence in MongoDB (/api/chat/history)
-✅ PASS: Dashboard Overview Consolidated Metrics (Score: 9%)
-
-🏁 Test Results: 16 PASSED | 0 FAILED
+# Final Run: 37 PASSED | 0 FAILED
 ```
 
 ---

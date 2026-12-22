@@ -5,44 +5,25 @@ All backend endpoints are prefixed with `/api`. Protected routes require the HTT
 
 ---
 
-## 1. Authentication Endpoints
+## 1. Authentication & Security Endpoints
 
 ### `POST /api/auth/register`
-Creates a new student account and associated `StudentProfile`.
-- **Request Body:**
-  ```json
-  {
-    "name": "Harsh Shukla",
-    "email": "harsh.shukla@mca.edu",
-    "password": "Password123!",
-    "college": "Department of Computer Applications",
-    "degree": "MCA",
-    "graduationYear": 2026
-  }
-  ```
-- **Response (201 Created):**
-  ```json
-  {
-    "success": true,
-    "message": "Student account registered successfully.",
-    "token": "eyJhbGciOi...",
-    "user": { "id": "...", "name": "...", "email": "...", "degree": "MCA" }
-  }
-  ```
+Creates a new student account (with hashed password and optional mobile number) and `StudentProfile`.
 
 ### `POST /api/auth/login`
-Authenticates existing student and issues a JWT token.
-- **Request Body:**
-  ```json
-  {
-    "email": "harsh.shukla@mca.edu",
-    "password": "Password123!"
-  }
-  ```
-- **Response (200 OK):** Returns JWT token and sanitized user profile.
+**Step 1 of 2-Step Auth:** Validates email (or saved mobile number) and password, creates an `OtpVerification` session (5-minute TTL, HMAC-SHA256 hashed 6-digit OTP), and dispatches OTP via `email` (Gmail SMTP) or `phone` (Twilio SMS / local sandbox fallback when gateway keys are not set).
+
+### `POST /api/auth/verify-otp`
+**Step 2 of 2-Step Auth:** Validates `{ otpSessionId, otp }` (max 5 attempts) and issues the JWT authentication token.
+
+### `POST /api/auth/resend-otp`
+Resends a fresh 6-digit OTP or switches the active session between `email` and `phone`.
 
 ### `GET /api/auth/me` *(Protected)*
-Fetches currently authenticated user object and associated `StudentProfile`.
+Fetches the currently authenticated user object and associated `StudentProfile`.
+
+### `PUT /api/auth/change-password` *(Protected)*
+Verifies current password and securely hashes/saves the new password.
 
 ---
 
@@ -52,101 +33,101 @@ Fetches currently authenticated user object and associated `StudentProfile`.
 Retrieves student profile, target career reference, and learning preferences.
 
 ### `PUT /api/students/profile` *(Protected)*
-Updates student preferences, bio, GitHub/LinkedIn URLs, and study velocity.
+Updates personal info, mobile number, bio, GitHub/LinkedIn URLs, and study pace (`preferredStudyHoursPerWeek`).
 
 ---
 
 ## 3. Career Goals Endpoints
 
 ### `GET /api/careers`
-Retrieves list of 6 curated career profiles with required skills, demand level, and salary ranges.
+Retrieves all 6 curated career profiles with demand levels, salary benchmarks, and required skills.
 
 ### `GET /api/careers/:id`
-Retrieves detailed profile by MongoDB ObjectId or slug (`full-stack-developer`, `frontend-developer`, etc.).
+Retrieves a career profile by MongoDB ObjectId or slug.
 
 ### `POST /api/careers/select` *(Protected)*
-Sets target career goal for student, immediately running skill gap analysis and generating tailored roadmap.
+Sets the target career goal, computes skill gaps, and builds the personalized 4-phase roadmap.
 
 ---
 
-## 4. Assessment Endpoints
+## 4. Smart Assessment Endpoints
 
 ### `GET /api/assessments` *(Protected)*
-Returns list of all 10 testable technical skills with student's current proficiency level and score.
+Returns all 10 testable technical skills with the student's current score and question counts (50+ MCQs total).
+
+### `GET /api/assessments/mixed/role-quiz` *(Protected)*
+Builds a Goal-Aligned Mixed Placement Mock Quiz across the student's target career requirements.
 
 ### `GET /api/assessments/:skill` *(Protected)*
-Fetches standardized questions for the requested skill. **Security note:** Correct answer IDs and explanations are stripped from client payload.
+Fetches questions for a skill (supports optional `?difficulty=Beginner|Intermediate|Advanced`). Correct answers and explanations are stripped from client payloads.
 
 ### `POST /api/assessments/submit` *(Protected)*
-Evaluates student submitted answers against MongoDB question bank.
-- **Request Body:**
-  ```json
-  {
-    "skill": "JavaScript",
-    "answers": [
-      { "questionId": "65b...", "selectedOptionId": "b" }
-    ],
-    "timeSpentSeconds": 140
-  }
-  ```
-- **Response (200 OK):**
-  Calculates score, assigns proficiency tier, creates `AssessmentAttempt`, updates `SkillProfile`, and recalculates `SkillGapReport`.
+Grades answers, persists `AssessmentAttempt`, updates `SkillProfile`, and recalculates `SkillGapReport`.
 
-### `GET /api/assessments/results` *(Protected)*
-Fetches student's historical assessment attempts.
-
-### `GET /api/assessments/results/:attemptId` *(Protected)*
-Fetches granular question-by-question review including selected option, correct option, and concept explanations.
+### `GET /api/assessments/results` & `GET /api/assessments/results/:attemptId` *(Protected)*
+Retrieves historical attempts and granular question-by-question explanations with topic study links.
 
 ---
 
-## 5. Skill Analysis & ML Endpoints
+## 5. Skill Analysis, Resume & ML Endpoints
 
-### `GET /api/skills/profile` *(Protected)*
-Returns all evaluated skills for the student.
+### `GET /api/skills/profile` & `GET /api/skills/gap-analysis` *(Protected)*
+Returns evaluated skills and Strong / Partial / Missing gap analysis.
 
-### `GET /api/skills/gap-analysis` *(Protected)*
-Returns current `SkillGapReport` comparing assessed scores against career benchmark requirements. Categorizes skills into Strong, Partial, and Missing.
+### `POST /api/skills/recommend-from-resume` *(Protected)*
+Accepts text or `multipart/form-data` (`resumeFile` PDF/DOCX/TXT) to discover Top 3 best-fit Career Goals.
+
+### `POST /api/skills/apply-goal-and-analyze` *(Protected)*
+Applies a chosen/discovered career goal and immediately returns the generated gap report and roadmap.
+
+### `POST /api/skills/analyze-resume` & `GET /api/skills/resume-analysis` *(Protected)*
+Parses PDF/DOCX/TXT resumes or pasted text, calculates ATS Match Score, performs 6-section audit, suggests additions, generates Before/After bullet rewrites, and saves results on `StudentProfile`.
 
 ### `GET /api/skills/predictive-insights` *(Protected)*
-Calls Scikit-learn Python microservice to predict placement readiness, evaluate peer cohort clustering, and calculate feature importances.
+Calls Python AI microservice on port `5001` (with seamless Node fallback) for readiness prediction and cohort clustering.
 
 ---
 
-## 6. Learning Roadmap Endpoints
+## 6. Courses, Study Material & Roadmaps
 
-### `POST /api/roadmaps/generate` *(Protected)*
-Regenerates personalized 4-phase roadmap tailored to student's current gaps.
-
-### `GET /api/roadmaps` *(Protected)*
-Retrieves student's active roadmap.
+### `POST /api/roadmaps/generate`, `GET /api/roadmaps`, `GET /api/roadmaps/:id` *(Protected)*
+Generates and retrieves personalized 4-phase roadmaps with multi-resource YouTube, docs, practice links, study strategies, and milestone targets.
 
 ### `PATCH /api/roadmaps/tasks/:taskId` *(Protected)*
-Toggles task completion (`isCompleted`), recalculates roadmap progress %, and triggers career readiness score update.
+Toggles task completion, updates roadmap progress %, and recalculates readiness score.
+
+### `GET /api/roadmaps/resources` *(Protected)*
+Returns the full 10-skill, 50-topic Study Material catalog with quick revision cheat sheets and direct YouTube lecture links.
 
 ---
 
-## 7. AI Assistant Chatbot Endpoints
+## 7. AI Mock Interviews
 
-### `POST /api/chat/message` *(Protected)*
-Sends message to domain-grounded career chatbot. Injects authorized student context into prompt.
-- **Request Body:**
-  ```json
-  {
-    "message": "What should I learn next for Full Stack?",
-    "conversationId": "optional_id"
-  }
-  ```
+### `POST /api/interviews/start` *(Protected)*
+Initializes a 5-question `Technical`, `Non-Technical / HR`, or `Mixed` interview session for the target role.
 
-### `GET /api/chat/history` *(Protected)*
-Fetches active conversation history.
+### `POST /api/interviews/:id/submit` *(Protected)*
+Evaluates text and voice-transcribed answers, returning Overall, Technical, Communication, and Confidence scores plus per-question ideal answers.
 
-### `DELETE /api/chat/history` *(Protected)*
-Clears conversation history.
+### `GET /api/interviews/history` & `GET /api/interviews/:id` *(Protected)*
+Retrieves completed mock interview reports.
 
 ---
 
-## 8. Dashboard Overview
+## 8. Job Updates & Placement Feed
+
+### `GET /api/jobs` *(Protected)*
+Returns curated academic/industry job and internship listings ranked by personalized skill match % and readiness qualification (supports `type`, `workMode`, `search`, `bookmarkedOnly`).
+
+### `POST /api/jobs/:id/bookmark` & `POST /api/jobs/:id/apply` *(Protected)*
+Persists saved bookmarks and application tracking per student in MongoDB.
+
+---
+
+## 9. AI Career Mentor & Dashboard
+
+### `POST /api/chat/message`, `GET /api/chat/history`, `DELETE /api/chat/history` *(Protected)*
+Grounded conversational mentorship powered by Gemini (`gemini-3.5-flash-lite`) + MongoDB context + RAG knowledge base fallback.
 
 ### `GET /api/dashboard/overview` *(Protected)*
-Consolidated payload delivering target career, readiness index, gaps count, roadmap progress, recent attempts, and onboarding guidance.
+Consolidated analytics payload including `assessmentTrend`, `skillGaps`, `roadmap`, `mockInterviews`, `resumeSummary`, and `savedJobsCount`.

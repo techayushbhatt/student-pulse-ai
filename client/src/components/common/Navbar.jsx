@@ -47,11 +47,15 @@ export const Navbar = () => {
                 <span>Goal: {profile?.targetCareerTitle || 'Select Career'}</span>
               </Link>
 
-              {/* Readiness Score Badge */}
-              <div className="flex items-center gap-1.5 px-3 py-1 bg-accent-50 border border-accent-200 rounded-lg text-xs font-bold text-accent-700">
+              {/* Readiness Score Badge -> links directly to Readiness Calculator */}
+              <Link
+                to="/readiness-calculator"
+                className="flex items-center gap-1.5 px-3 py-1 bg-accent-50 hover:bg-accent-100 border border-accent-200 rounded-lg text-xs font-bold text-accent-700 transition-colors"
+                title="Open Interactive Readiness Calculator"
+              >
                 <Sparkles className="w-3.5 h-3.5 text-accent-600" />
                 <span>{profile?.readinessScore || 0}% Ready</span>
-              </div>
+              </Link>
 
               {/* User Dropdown / Profile Link */}
               <Link

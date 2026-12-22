@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { dashboardService, skillService } from '../services/api';
 import { ReadinessGauge } from '../components/dashboard/ReadinessGauge';
 import { SkillBreakdownChart } from '../components/dashboard/SkillBreakdownChart';
+import { DashboardCharts } from '../components/dashboard/DashboardCharts';
 import { RecentAttemptsTable } from '../components/dashboard/RecentAttemptsTable';
 import { LoadingSpinner } from '../components/common/LoadingSpinner';
 import {
@@ -12,11 +13,13 @@ import {
   Map,
   Bot,
   ArrowRight,
-  TrendingUp,
   Cpu,
   CheckCircle,
   AlertTriangle,
-  Sparkles,
+  Mic,
+  FileSearch,
+  Briefcase,
+  Calculator,
 } from 'lucide-react';
 
 export const Dashboard = () => {
@@ -34,7 +37,6 @@ export const Dashboard = () => {
         setData(res.data.data);
       }
 
-      // Fetch Scikit-learn ML Predictive Insights
       try {
         const mlRes = await skillService.getPredictiveInsights();
         if (mlRes.data.success) {
@@ -86,19 +88,20 @@ export const Dashboard = () => {
             <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-accent-500/20 text-accent-300 border border-accent-400/30">
               Verified Student Record
             </span>
-            <span className="text-xs text-brand-200">{data?.student?.degree || 'MCA'} • Class of {data?.student?.graduationYear || 2026}</span>
+            <span className="text-xs text-brand-200">
+              {data?.student?.degree || 'MCA'} • Class of {data?.student?.graduationYear || 2026}
+            </span>
           </div>
           <h1 className="text-2xl font-extrabold tracking-tight">
-            Welcome back, {data?.student?.name || 'Student'}! 👋
+            Welcome back, {data?.student?.name || user?.name || 'Student'}! 👋
           </h1>
           <p className="text-xs text-brand-100/80 mt-1 max-w-xl">
             {targetCareerTitle !== 'Not Selected'
-              ? `You are preparing for the ${targetCareerTitle} role. Here is your current evaluated readiness.`
-              : 'Select your target career goal below to unlock customized skill gap analysis and automated roadmaps.'}
+              ? `Preparing for ${targetCareerTitle}. Track live skill benchmarks, interactive graphs, mock interviews, and job readiness below.`
+              : 'Select your target career goal or upload your resume in AI Skill Gap Analyzer to unlock tailored analytics.'}
           </p>
         </div>
 
-        {/* Quick Goal Action Badge */}
         <div className="flex items-center gap-3 bg-white/10 p-3 rounded-2xl border border-white/10 shrink-0">
           <div className="w-10 h-10 rounded-xl bg-accent-500/20 text-accent-400 flex items-center justify-center">
             <Target className="w-5 h-5" />
@@ -116,7 +119,84 @@ export const Dashboard = () => {
         </div>
       </div>
 
-      {/* Onboarding State Guidance (shown if user has not selected career or taken tests) */}
+      {/* Quick KPI Summary Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <Link
+          to="/assessments"
+          className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm hover:border-brand-300 transition-all flex items-center justify-between"
+        >
+          <div>
+            <p className="text-[11px] font-bold text-slate-500 uppercase">Assessed Skills</p>
+            <p className="text-2xl font-extrabold text-slate-900 mt-0.5">
+              {data?.skills?.assessedCount || 0}
+              <span className="text-xs font-semibold text-slate-400 ml-1">/ 10</span>
+            </p>
+            <p className="text-[11px] text-brand-600 font-semibold mt-0.5">
+              Avg: {data?.skills?.averageScore || 0}%
+            </p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center">
+            <Award className="w-5 h-5" />
+          </div>
+        </Link>
+
+        <Link
+          to="/mock-interview"
+          className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm hover:border-purple-300 transition-all flex items-center justify-between"
+        >
+          <div>
+            <p className="text-[11px] font-bold text-slate-500 uppercase">Mock Interviews</p>
+            <p className="text-2xl font-extrabold text-slate-900 mt-0.5">
+              {data?.mockInterviews?.count || 0}
+            </p>
+            <p className="text-[11px] text-purple-600 font-semibold mt-0.5">
+              {data?.mockInterviews?.latestScore !== null && data?.mockInterviews?.latestScore !== undefined
+                ? `Latest: ${data.mockInterviews.latestScore}%`
+                : 'Try Voice / Text'}
+            </p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
+            <Mic className="w-5 h-5" />
+          </div>
+        </Link>
+
+        <Link
+          to="/resume-analyzer"
+          className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm hover:border-accent-300 transition-all flex items-center justify-between"
+        >
+          <div>
+            <p className="text-[11px] font-bold text-slate-500 uppercase">Resume ATS</p>
+            <p className="text-2xl font-extrabold text-slate-900 mt-0.5">
+              {data?.resumeSummary?.atsScore ? `${data.resumeSummary.atsScore}%` : '—'}
+            </p>
+            <p className="text-[11px] text-accent-600 font-semibold mt-0.5">
+              {data?.resumeSummary?.matchTier || 'Scan Resume Now'}
+            </p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-accent-50 text-accent-600 flex items-center justify-center">
+            <FileSearch className="w-5 h-5" />
+          </div>
+        </Link>
+
+        <Link
+          to="/jobs"
+          className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm hover:border-amber-300 transition-all flex items-center justify-between"
+        >
+          <div>
+            <p className="text-[11px] font-bold text-slate-500 uppercase">Placement Feed</p>
+            <p className="text-2xl font-extrabold text-slate-900 mt-0.5">
+              {data?.savedJobsCount || 0}
+              <span className="text-xs font-semibold text-slate-400 ml-1">saved</span>
+            </p>
+            <p className="text-[11px] text-amber-600 font-semibold mt-0.5">Explore Matched Jobs →</p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+            <Briefcase className="w-5 h-5" />
+          </div>
+        </Link>
+      </div>
+
+      {/* Onboarding Guidance */}
       {onboarding?.needsOnboarding && (
         <div className="bg-amber-50 border border-amber-200/90 rounded-2xl p-5 shadow-sm space-y-3">
           <div className="flex items-center gap-2 text-amber-800 font-bold text-sm">
@@ -124,7 +204,7 @@ export const Dashboard = () => {
             Complete Your Student Onboarding Steps
           </div>
           <p className="text-xs text-amber-700">
-            StudentPulse AI calculates all analytics from your genuine activity. Follow these 2 simple steps:
+            StudentPulse AI calculates analytics strictly from your genuine activity. Complete these steps:
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
             <div
@@ -134,11 +214,11 @@ export const Dashboard = () => {
             >
               <div className="flex items-center gap-2 text-xs font-bold">
                 <CheckCircle className={`w-4 h-4 ${onboarding.hasCareer ? 'text-accent-600' : 'text-slate-300'}`} />
-                <span>Step 1: Select Target Career</span>
+                <span>Step 1: Select or Discover Career Goal</span>
               </div>
               {!onboarding.hasCareer && (
-                <Link to="/careers" className="text-xs font-bold text-brand-600 hover:underline">
-                  Select Now →
+                <Link to="/gap-analysis" className="text-xs font-bold text-brand-600 hover:underline">
+                  Analyze Now →
                 </Link>
               )}
             </div>
@@ -150,7 +230,7 @@ export const Dashboard = () => {
             >
               <div className="flex items-center gap-2 text-xs font-bold">
                 <CheckCircle className={`w-4 h-4 ${onboarding.hasAssessments ? 'text-accent-600' : 'text-slate-300'}`} />
-                <span>Step 2: Take Technical Assessment</span>
+                <span>Step 2: Take Smart Assessment</span>
               </div>
               {!onboarding.hasAssessments && (
                 <Link to="/assessments" className="text-xs font-bold text-brand-600 hover:underline">
@@ -162,9 +242,8 @@ export const Dashboard = () => {
         </div>
       )}
 
-      {/* Primary Analytics Grid */}
+      {/* Primary Readiness & Skill Breakdown */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left Column: Readiness Index Gauge & Breakdown */}
         <div className="lg:col-span-1 space-y-6">
           <ReadinessGauge
             score={data?.careerReadinessScore}
@@ -172,15 +251,14 @@ export const Dashboard = () => {
             breakdown={data?.readinessBreakdown}
           />
 
-          {/* Scikit-Learn Predictive Intelligence Card */}
           <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-xs font-bold text-slate-900">
                 <Cpu className="w-4 h-4 text-purple-600" />
-                Scikit-Learn ML Insights
+                ML Predictive Insights
               </div>
               <span className="text-[10px] bg-purple-50 text-purple-700 font-extrabold px-2 py-0.5 rounded-full border border-purple-200 uppercase">
-                Random Forest
+                Cohort Model
               </span>
             </div>
 
@@ -188,7 +266,7 @@ export const Dashboard = () => {
               <div className="flex justify-between items-center text-xs">
                 <span className="text-slate-600 font-semibold">Predicted Readiness:</span>
                 <span className="font-extrabold text-purple-700 text-sm">
-                  {mlInsights?.predictedReadinessScore || data?.careerReadinessScore || 0}%
+                  {mlInsights?.predictedReadinessScore ?? data?.careerReadinessScore ?? 0}%
                 </span>
               </div>
               <div className="text-[11px] text-slate-600">
@@ -197,43 +275,32 @@ export const Dashboard = () => {
               </div>
             </div>
 
-            <div className="space-y-1.5 pt-1">
-              <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                Top ML Feature Importance
-              </p>
-              {mlInsights?.featureImportance &&
-                Object.entries(mlInsights.featureImportance).slice(0, 3).map(([feature, weight]) => (
-                  <div key={feature} className="flex justify-between text-xs text-slate-600">
-                    <span>{feature}</span>
-                    <span className="font-bold text-slate-800">{weight}%</span>
-                  </div>
-                ))}
-            </div>
+            <Link
+              to="/readiness-calculator"
+              className="w-full py-2 px-3 bg-slate-900 hover:bg-brand-700 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+            >
+              <Calculator className="w-3.5 h-3.5" />
+              Open Interactive Readiness Calculator
+            </Link>
           </div>
         </div>
 
-        {/* Right Column: Skill Gaps and Roadmap Quick Glance */}
         <div className="lg:col-span-2 space-y-6">
-          {/* Skill Breakdown Chart */}
-          <SkillBreakdownChart
-            gaps={gapsList}
-            targetCareerTitle={targetCareerTitle}
-          />
+          <SkillBreakdownChart gaps={gapsList} targetCareerTitle={targetCareerTitle} />
 
-          {/* Active Learning Roadmap Status Card */}
           <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
             <div className="flex items-center justify-between mb-3">
               <div>
                 <h3 className="text-sm font-bold text-slate-800 flex items-center gap-1.5">
                   <Map className="w-4 h-4 text-brand-600" />
-                  Active Learning Roadmap Progress
+                  Courses & Learning Roadmap Progress
                 </h3>
                 <p className="text-[11px] text-slate-500">
                   {data?.roadmap?.title || 'No active roadmap generated yet.'}
                 </p>
               </div>
               <Link to="/roadmap" className="text-xs font-bold text-brand-600 hover:text-brand-700 flex items-center gap-1">
-                Open Roadmap <ArrowRight className="w-3.5 h-3.5" />
+                Open Courses & Roadmap <ArrowRight className="w-3.5 h-3.5" />
               </Link>
             </div>
 
@@ -254,18 +321,13 @@ export const Dashboard = () => {
                 </div>
                 <div className="flex justify-between items-center text-[11px] text-slate-500 pt-1">
                   <span>Estimated duration: {data.roadmap.estimatedWeeks} weeks</span>
-                  <span className="text-accent-600 font-semibold">
-                    Each task completed directly improves your readiness score!
-                  </span>
+                  <span className="text-accent-600 font-semibold">Includes YouTube playlists, Docs & Labs</span>
                 </div>
               </div>
             ) : (
               <div className="py-4 text-center">
                 <p className="text-xs text-slate-500 mb-2">Select a career goal to generate your personalized path.</p>
-                <Link
-                  to="/careers"
-                  className="inline-flex items-center gap-1 text-xs font-bold text-brand-600 hover:text-brand-700"
-                >
+                <Link to="/careers" className="inline-flex items-center gap-1 text-xs font-bold text-brand-600 hover:text-brand-700">
                   Choose Career Goal <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
               </div>
@@ -274,21 +336,28 @@ export const Dashboard = () => {
         </div>
       </div>
 
-      {/* Bottom Grid: Recent Assessment History & AI Assistant Banner */}
+      {/* Rich Interactive Graphs Section */}
+      <DashboardCharts
+        gaps={gapsList}
+        skillGapsSummary={data?.skillGaps}
+        assessmentTrend={data?.assessmentTrend || []}
+        targetCareerTitle={targetCareerTitle}
+      />
+
+      {/* Bottom Grid: Recent Attempts & Quick AI Actions */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2">
           <RecentAttemptsTable attempts={data?.recentAttempts} />
         </div>
 
-        {/* AI Career Advisor Fast Prompt Card */}
         <div className="lg:col-span-1 bg-gradient-to-br from-brand-50 to-accent-50 rounded-2xl border border-brand-100 p-5 shadow-sm space-y-4 flex flex-col justify-between">
           <div>
             <div className="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center mb-3 shadow-sm">
               <Bot className="w-5 h-5" />
             </div>
-            <h3 className="text-sm font-bold text-slate-900">Ask Your AI Career Assistant</h3>
+            <h3 className="text-sm font-bold text-slate-900">AI Career Mentor & Mock Interview</h3>
             <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-              Your assistant has access to your live assessment results and skill gaps. Ask for technical explanations, interview questions, or study strategies.
+              Ask coding/career doubts to your Gemini mentor or practice live Voice & Text Technical + HR mock interviews.
             </p>
           </div>
 
@@ -297,8 +366,15 @@ export const Dashboard = () => {
               to="/chat"
               className="w-full py-2.5 px-4 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2 shadow-sm transition-all"
             >
-              Start AI Mentorship Session
+              Ask AI Career Mentor
               <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+            <Link
+              to="/mock-interview"
+              className="w-full py-2.5 px-4 bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all"
+            >
+              <Mic className="w-3.5 h-3.5 text-purple-600" />
+              Start AI Mock Interview
             </Link>
           </div>
         </div>

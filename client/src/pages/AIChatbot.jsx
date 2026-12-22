@@ -18,9 +18,10 @@ import {
 const SUGGESTIONS = [
   'What are my biggest skill gaps?',
   'How is my career readiness score calculated?',
-  'Explain the JavaScript Event Loop with code',
-  'What should I prioritize next in my roadmap?',
-  'What is the difference between SQL WHERE and HAVING?',
+  'Explain the JavaScript Event Loop with an example',
+  'Give me a 2-week study plan from my roadmap',
+  'What HR & behavioral questions should I prepare?',
+  'Explain SQL JOINs vs Window Functions',
 ];
 
 export const AIChatbot = () => {
@@ -211,13 +212,13 @@ export const AIChatbot = () => {
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-sm font-extrabold text-slate-900">StudentPulse AI Advisor</h3>
+                <h3 className="text-sm font-extrabold text-slate-900">AI Career Mentor</h3>
                 <span className="text-[10px] bg-accent-50 text-accent-700 font-bold px-2 py-0.5 rounded-full border border-accent-200">
-                  Online
+                  Gemini Online
                 </span>
               </div>
               <p className="text-[11px] text-slate-500">
-                MCA MSE-1 Domain Knowledge Engine • RAG-Enabled
+                24×7 Doubt Solver • Coding, Roadmap & Placement Mentor
               </p>
             </div>
           </div>
@@ -279,7 +280,20 @@ export const AIChatbot = () => {
         </div>
 
         {/* Input Box & Quick Chips */}
-        <div className="p-4 border-t border-slate-100 bg-white space-y-3">
+        <div className="p-4 border-t border-slate-100 bg-white space-y-2.5">
+          <div className="flex lg:hidden gap-1.5 overflow-x-auto pb-1">
+            {SUGGESTIONS.slice(0, 4).map((sug, idx) => (
+              <button
+                key={idx}
+                type="button"
+                onClick={() => handleSendMessage(sug)}
+                disabled={sending}
+                className="px-2.5 py-1 rounded-full bg-slate-100 text-[10px] font-semibold text-slate-700 shrink-0"
+              >
+                {sug}
+              </button>
+            ))}
+          </div>
           <form
             onSubmit={(e) => {
               e.preventDefault();

@@ -19,26 +19,37 @@ const skillRoutes = require('./routes/skillRoutes');
 const roadmapRoutes = require('./routes/roadmapRoutes');
 const chatRoutes = require('./routes/chatRoutes');
 const dashboardRoutes = require('./routes/dashboardRoutes');
+const interviewRoutes = require('./routes/interviewRoutes');
+const jobRoutes = require('./routes/jobRoutes');
+const adminRoutes = require('./routes/adminRoutes');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+
+// Respect reverse-proxy headers (Render/Vercel/Nginx) for accurate rate-limit IPs
+app.set('trust proxy', 1);
 
 // Security Middleware
 app.use(helmet());
 
 // CORS configuration
+const envOrigins = (process.env.CLIENT_URL || '')
+  .split(',')
+  .map((o) => o.trim())
+  .filter(Boolean);
+
 const allowedOrigins = [
   'http://localhost:5173',
   'http://127.0.0.1:5173',
-  process.env.CLIENT_URL,
-].filter(Boolean);
+  ...envOrigins,
+];
 
 app.use(
   cors({
     origin: (origin, callback) => {
       // allow requests with no origin (like mobile apps, curl, postman)
       if (!origin) return callback(null, true);
-      if (allowedOrigins.indexOf(origin) !== -1 || process.env.NODE_ENV !== 'production') {
+      if (allowedOrigins.includes(origin) || process.env.NODE_ENV !== 'production') {
         return callback(null, true);
       }
       callback(new Error('Blocked by CORS policy'));
@@ -98,6 +109,9 @@ app.use('/api/skills', skillRoutes);
 app.use('/api/roadmaps', roadmapRoutes);
 app.use('/api/chat', chatRoutes);
 app.use('/api/dashboard', dashboardRoutes);
+app.use('/api/interviews', interviewRoutes);
+app.use('/api/jobs', jobRoutes);
+app.use('/api/admin', adminRoutes);
 
 // 404 Route Handler
 app.use('*', (req, res) => {
@@ -115,7 +129,9 @@ const startServer = async () => {
   try {
     await connectDB();
     await seedDatabase();
-    await seedDemoStudent();
+    if (process.env.NODE_ENV !== 'production' || process.env.SEED_DEMO_DATA === 'true') {
+      await seedDemoStudent();
+    }
 
     const server = app.listen(PORT, () => {
       console.log(`\n======================================================`);
