@@ -245,8 +245,8 @@ export const Dashboard = () => {
       )}
 
       {/* Primary Readiness & Skill Breakdown */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-1 space-y-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="lg:col-span-5 space-y-6 min-w-0">
           <ReadinessGauge
             score={data?.careerReadinessScore}
             level={data?.readinessLevel}
@@ -287,7 +287,7 @@ export const Dashboard = () => {
           </div>
         </div>
 
-        <div className="lg:col-span-2 space-y-6">
+        <div className="lg:col-span-7 space-y-6 min-w-0">
           <SkillBreakdownChart gaps={gapsList} targetCareerTitle={targetCareerTitle} />
 
           <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">

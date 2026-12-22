@@ -18,23 +18,23 @@ export const ReadinessGauge = ({ score = 0, level = 'Beginning Preparation', bre
   }
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
-      <div className="flex items-center justify-between mb-4">
-        <div>
+    <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm min-w-0">
+      <div className="flex flex-wrap items-start justify-between gap-2 mb-4">
+        <div className="min-w-0">
           <h3 className="text-sm font-bold text-slate-800 flex items-center gap-1.5">
-            <Sparkles className="w-4 h-4 text-brand-600" />
-            Career Readiness Index
+            <Sparkles className="w-4 h-4 text-brand-600 shrink-0" />
+            <span>Career Readiness Index</span>
           </h3>
           <p className="text-[11px] text-slate-500">Explainable multi-factor scoring model</p>
         </div>
-        <span className={`text-[10px] uppercase font-extrabold px-2 py-0.5 rounded-full border ${bgClass}`}>
+        <span className={`text-[10px] uppercase font-extrabold px-2.5 py-0.5 rounded-full border whitespace-nowrap shrink-0 ${bgClass}`}>
           {level}
         </span>
       </div>
 
-      <div className="flex flex-col sm:flex-row items-center gap-6 justify-around py-2">
+      <div className="flex flex-col sm:flex-row lg:flex-col xl:flex-row items-center gap-5 justify-between py-2">
         {/* Circular SVG Gauge */}
-        <div className="relative w-36 h-36 flex items-center justify-center shrink-0">
+        <div className="relative w-32 h-32 sm:w-36 sm:h-36 flex items-center justify-center shrink-0">
           <svg className="w-full h-full transform -rotate-90" viewBox="0 0 160 160">
             {/* Background Track */}
             <circle
@@ -69,7 +69,7 @@ export const ReadinessGauge = ({ score = 0, level = 'Beginning Preparation', bre
         </div>
 
         {/* Explainable Factor Breakdown */}
-        <div className="space-y-3 w-full sm:w-64">
+        <div className="space-y-3 w-full flex-1 min-w-0">
           <div>
             <div className="flex justify-between text-xs font-semibold mb-1">
               <span className="text-slate-600 flex items-center gap-1">

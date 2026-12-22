@@ -4,7 +4,7 @@ import { GraduationCap, Users } from 'lucide-react';
 export const AcademicBanner = () => {
   return (
     <div className="bg-gradient-to-r from-brand-900 via-brand-800 to-brand-700 text-white text-xs py-2 px-3 sm:px-4 shadow-sm border-b border-brand-600/30">
-      <div className="max-w-7xl mx-auto flex flex-col lg:flex-row items-center justify-between gap-1.5 sm:gap-2">
+      <div className="w-full flex flex-col lg:flex-row items-center justify-between gap-1.5 sm:gap-2">
         <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 font-medium text-center">
           <GraduationCap className="w-4 h-4 text-accent-400 shrink-0" />
           <span className="bg-white/10 px-2 py-0.5 rounded text-[10px] sm:text-[11px] font-semibold tracking-wide uppercase border border-white/10">

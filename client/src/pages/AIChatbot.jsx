@@ -139,7 +139,7 @@ export const AIChatbot = () => {
   }
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 lg:gap-6 h-[calc(100dvh-13.5rem)] sm:h-[calc(100dvh-12rem)] lg:h-[calc(100vh-10.5rem)] min-h-[460px] max-w-7xl mx-auto">
+    <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 lg:gap-6 h-[calc(100dvh-13.5rem)] sm:h-[calc(100dvh-12rem)] lg:h-[calc(100vh-10.5rem)] min-h-[460px] w-full">
       {/* Left Column: Student Context Grounding Panel */}
       <div className="hidden lg:flex flex-col bg-white rounded-3xl border border-slate-200/90 p-5 shadow-sm space-y-4">
         <div>
