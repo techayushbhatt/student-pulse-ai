@@ -1,16 +1,21 @@
 {
   "name": "studentplus_ai",
   "version": "1.0.0",
-  "description": "> **Bridging the Student Career-Readiness Gap with AI-Powered Skill Profiling & Roadmaps**   > *MCA MSE-1 Project-Based Learning Academic Major Project*   > *Industry Track Initiative in association with SmartBridge*",
-  "main": "test_e2e.js",
+  "description": "StudentPulse AI — Bridging the Student Career-Readiness Gap with AI-Powered Skill Profiling & Roadmaps",
+  "main": "server/src/server.js",
+  "engines": {
+    "node": "20.x"
+  },
   "directories": {
     "doc": "docs"
   },
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "build": "npm install --prefix server --omit=dev && npm install --prefix client --include=dev && npm run build --prefix client",
+    "start": "npm start --prefix server",
+    "test": "node test_e2e.js"
   },
   "keywords": [],
-  "author": "",
+  "author": "StudentPulse AI Team",
   "license": "ISC",
   "type": "commonjs"
 }

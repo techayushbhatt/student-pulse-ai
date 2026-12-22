@@ -13,6 +13,12 @@ const connectDB = async () => {
       return conn;
     }
 
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error(
+        'MONGODB_URI environment variable is missing in production. Set your MongoDB Atlas URI in Render Environment Variables.'
+      );
+    }
+
     console.log('ℹ️ No MONGODB_URI supplied. Initializing in-memory MongoDB engine for zero-configuration testing...');
     try {
       const { MongoMemoryServer } = require('mongodb-memory-server');

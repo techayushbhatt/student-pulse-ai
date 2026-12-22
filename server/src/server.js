@@ -1,4 +1,6 @@
 require('dotenv').config();
+const path = require('path');
+const fs = require('fs');
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -30,7 +32,12 @@ const PORT = process.env.PORT || 5000;
 app.set('trust proxy', 1);
 
 // Security Middleware
-app.use(helmet());
+app.use(
+  helmet({
+    contentSecurityPolicy: false,
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+  })
+);
 
 // CORS configuration
 const envOrigins = (process.env.CLIENT_URL || '')
@@ -113,13 +120,30 @@ app.use('/api/interviews', interviewRoutes);
 app.use('/api/jobs', jobRoutes);
 app.use('/api/admin', adminRoutes);
 
-// 404 Route Handler
-app.use('*', (req, res) => {
+// API 404 Handler
+app.use('/api/*', (req, res) => {
   res.status(404).json({
     success: false,
     message: `API Route ${req.originalUrl} not found on StudentPulse AI backend.`,
   });
 });
+
+// Serve built React SPA when client/dist exists (single-service Render/cloud deploy support)
+const clientDistPath = path.resolve(__dirname, '../../client/dist');
+const clientIndexFile = path.join(clientDistPath, 'index.html');
+if (fs.existsSync(clientIndexFile)) {
+  app.use(express.static(clientDistPath));
+  app.get('*', (req, res) => {
+    res.sendFile(clientIndexFile);
+  });
+} else {
+  app.use('*', (req, res) => {
+    res.status(404).json({
+      success: false,
+      message: `Route ${req.originalUrl} not found on StudentPulse AI backend.`,
+    });
+  });
+}
 
 // Centralized Error Handler
 app.use(errorHandler);
