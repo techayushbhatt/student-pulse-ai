@@ -8,5 +8,6 @@ __pycache__/
 *.pyc
 *.log
 *.zip
+*.pdf
 .DS_Store
 server/eng.traineddata
