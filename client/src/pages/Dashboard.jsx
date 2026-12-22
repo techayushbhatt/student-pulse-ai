@@ -102,17 +102,19 @@ export const Dashboard = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-3 bg-white/10 p-3 rounded-2xl border border-white/10 shrink-0">
-          <div className="w-10 h-10 rounded-xl bg-accent-500/20 text-accent-400 flex items-center justify-center">
-            <Target className="w-5 h-5" />
-          </div>
-          <div>
-            <p className="text-[10px] text-brand-200 uppercase font-bold tracking-wider">Target Role</p>
-            <p className="text-sm font-bold text-white">{targetCareerTitle}</p>
+        <div className="w-full md:w-auto flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 bg-white/10 p-3 rounded-2xl border border-white/10 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-accent-500/20 text-accent-400 flex items-center justify-center shrink-0">
+              <Target className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[10px] text-brand-200 uppercase font-bold tracking-wider">Target Role</p>
+              <p className="text-sm font-bold text-white truncate max-w-[180px] sm:max-w-[240px]">{targetCareerTitle}</p>
+            </div>
           </div>
           <Link
             to="/careers"
-            className="ml-2 px-3 py-1.5 bg-white text-slate-900 hover:bg-slate-100 text-xs font-bold rounded-xl transition-all shadow-sm"
+            className="px-3 py-1.5 bg-white text-slate-900 hover:bg-slate-100 text-xs font-bold rounded-xl transition-all shadow-sm shrink-0"
           >
             Change
           </Link>
@@ -120,7 +122,7 @@ export const Dashboard = () => {
       </div>
 
       {/* Quick KPI Summary Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
         <Link
           to="/assessments"
           className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm hover:border-brand-300 transition-all flex items-center justify-between"

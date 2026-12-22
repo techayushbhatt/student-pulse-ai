@@ -327,23 +327,23 @@ export const AssessmentTake = () => {
       </div>
 
       {/* Controls */}
-      <div className="flex items-center justify-between gap-3 pt-2">
+      <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 pt-2">
         <button
           type="button"
           disabled={currentIndex === 0}
           onClick={() => setCurrentIndex((prev) => Math.max(0, prev - 1))}
-          className="px-4 py-2.5 bg-white border border-slate-200 text-slate-700 rounded-xl text-xs font-bold hover:bg-slate-50 disabled:opacity-40 transition-all flex items-center gap-1.5"
+          className="px-4 py-2.5 bg-white border border-slate-200 text-slate-700 rounded-xl text-xs font-bold hover:bg-slate-50 disabled:opacity-40 transition-all flex items-center justify-center gap-1.5"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           Previous
         </button>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
           {currentIndex < totalQ - 1 && (
             <button
               type="button"
               onClick={() => setCurrentIndex((prev) => Math.min(totalQ - 1, prev + 1))}
-              className="px-5 py-2.5 bg-slate-900 hover:bg-brand-600 text-white rounded-xl text-xs font-bold transition-all shadow-sm flex items-center gap-1.5"
+              className="flex-1 sm:flex-initial px-5 py-2.5 bg-slate-900 hover:bg-brand-600 text-white rounded-xl text-xs font-bold transition-all shadow-sm flex items-center justify-center gap-1.5"
             >
               Next Question
               <ArrowRight className="w-3.5 h-3.5" />
@@ -353,7 +353,7 @@ export const AssessmentTake = () => {
             type="button"
             disabled={submitting}
             onClick={handleSubmit}
-            className="px-6 py-2.5 bg-accent-600 hover:bg-accent-700 text-white rounded-xl text-xs font-bold transition-all shadow-md flex items-center gap-1.5 disabled:bg-accent-400"
+            className="flex-1 sm:flex-initial px-5 sm:px-6 py-2.5 bg-accent-600 hover:bg-accent-700 text-white rounded-xl text-xs font-bold transition-all shadow-md flex items-center justify-center gap-1.5 disabled:bg-accent-400"
           >
             {submitting ? 'Evaluating...' : 'Submit Assessment'}
             <CheckCircle2 className="w-4 h-4" />

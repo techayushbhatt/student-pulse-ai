@@ -132,7 +132,7 @@ export const JobsFeed = () => {
           </p>
         </div>
 
-        <div className="bg-white px-4 py-2.5 rounded-2xl border border-slate-200 shadow-sm text-xs flex items-center gap-4 shrink-0">
+        <div className="w-full md:w-auto bg-white px-4 py-2.5 rounded-2xl border border-slate-200 shadow-sm text-xs flex flex-wrap items-center justify-between sm:justify-start gap-3 sm:gap-4 shrink-0">
           <div>
             <span className="text-slate-400 block text-[10px] font-bold uppercase">Your Readiness</span>
             <strong className="text-brand-700 text-sm">{meta.readiness}%</strong>
@@ -161,8 +161,8 @@ export const JobsFeed = () => {
       {/* Search & Filters Bar */}
       <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
         <div className="flex flex-col md:flex-row gap-3">
-          <form onSubmit={handleSearchSubmit} className="flex-1 flex gap-2">
-            <div className="relative flex-1">
+          <form onSubmit={handleSearchSubmit} className="flex-1 flex flex-wrap sm:flex-nowrap gap-2 min-w-0">
+            <div className="relative flex-1 min-w-[200px]">
               <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-2.5" />
               <input
                 type="text"

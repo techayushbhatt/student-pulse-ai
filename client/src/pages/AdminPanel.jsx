@@ -318,7 +318,7 @@ export function AdminPanel() {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm">
+            <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 shadow-sm min-w-0">
               <h2 className="text-base font-bold text-slate-900 mb-4 flex items-center gap-2">
                 <Award className="w-4 h-4 text-blue-600" />
                 Target Career Distribution
@@ -336,7 +336,7 @@ export function AdminPanel() {
               </div>
             </div>
 
-            <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm">
+            <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 shadow-sm min-w-0">
               <h2 className="text-base font-bold text-slate-900 mb-4">Top Cohort Skill Gaps (Deficits)</h2>
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
@@ -368,7 +368,7 @@ export function AdminPanel() {
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-sm text-left">
+              <table className="w-full min-w-[600px] text-sm text-left">
                 <thead>
                   <tr className="border-b border-slate-200 text-slate-500 text-xs uppercase">
                     <th className="py-3 px-3">Student</th>

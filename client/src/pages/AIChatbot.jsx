@@ -139,7 +139,7 @@ export const AIChatbot = () => {
   }
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 h-[calc(100vh-10rem)] max-w-7xl mx-auto">
+    <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 lg:gap-6 h-[calc(100dvh-13.5rem)] sm:h-[calc(100dvh-12rem)] lg:h-[calc(100vh-10.5rem)] min-h-[460px] max-w-7xl mx-auto">
       {/* Left Column: Student Context Grounding Panel */}
       <div className="hidden lg:flex flex-col bg-white rounded-3xl border border-slate-200/90 p-5 shadow-sm space-y-4">
         <div>
@@ -203,7 +203,7 @@ export const AIChatbot = () => {
       </div>
 
       {/* Right Column: Interactive Chat Interface */}
-      <div className="lg:col-span-3 bg-white rounded-3xl border border-slate-200/90 shadow-sm flex flex-col h-full overflow-hidden">
+      <div className="lg:col-span-3 bg-white rounded-3xl border border-slate-200/90 shadow-sm flex flex-col h-full min-w-0 overflow-hidden">
         {/* Chat Header */}
         <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
           <div className="flex items-center gap-3">
@@ -252,7 +252,7 @@ export const AIChatbot = () => {
                 </div>
 
                 <div
-                  className={`max-w-[85%] sm:max-w-[75%] rounded-2xl p-4 text-xs sm:text-sm leading-relaxed ${
+                  className={`max-w-[88%] sm:max-w-[75%] rounded-2xl p-3 sm:p-4 text-xs sm:text-sm leading-relaxed break-words min-w-0 ${
                     isUser
                       ? 'bg-brand-600 text-white rounded-tr-none font-medium'
                       : 'bg-slate-50 text-slate-800 rounded-tl-none border border-slate-200/80 shadow-sm whitespace-pre-wrap'
@@ -307,7 +307,7 @@ export const AIChatbot = () => {
               onChange={(e) => setInputMessage(e.target.value)}
               placeholder="Ask about your skill gaps, technical concepts, or learning plan..."
               disabled={sending}
-              className="flex-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-xs sm:text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500 transition-all disabled:opacity-50"
+              className="flex-1 min-w-0 px-3 sm:px-4 py-2.5 sm:py-3 bg-slate-50 border border-slate-200 rounded-2xl text-xs sm:text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500 transition-all disabled:opacity-50"
             />
             <button
               type="submit"

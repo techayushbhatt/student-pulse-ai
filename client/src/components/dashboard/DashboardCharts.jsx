@@ -53,7 +53,7 @@ export const DashboardCharts = ({
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
       {/* 1. Bar Chart: Skill Score vs Target Benchmark */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+      <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-sm min-w-0">
         <div className="flex items-center justify-between mb-4">
           <div>
             <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
@@ -96,7 +96,7 @@ export const DashboardCharts = ({
       </div>
 
       {/* 2. Radar Chart: Competency Footprint */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+      <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-sm min-w-0">
         <div className="mb-4">
           <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
             <Compass className="w-4 h-4 text-accent-600" />
@@ -141,7 +141,7 @@ export const DashboardCharts = ({
       </div>
 
       {/* 3. Area Chart: Assessment Score Progression Over Time */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+      <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-sm min-w-0">
         <div className="mb-4">
           <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
             <Activity className="w-4 h-4 text-brand-600" />
@@ -188,7 +188,7 @@ export const DashboardCharts = ({
       </div>
 
       {/* 4. Donut Chart: Skill Readiness Distribution */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+      <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-sm min-w-0">
         <div className="mb-4">
           <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
             <PieIcon className="w-4 h-4 text-amber-500" />

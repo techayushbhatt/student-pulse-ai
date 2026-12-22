@@ -420,7 +420,7 @@ export const Login = () => {
                   <span>{infoNotice}</span>
                 </div>
                 {otpSession.devOtpPreview && (
-                  <div className="flex items-center justify-between bg-white/90 px-3 py-2 rounded-xl border border-amber-200">
+                  <div className="flex flex-wrap items-center justify-between gap-2 bg-white/90 px-3 py-2 rounded-xl border border-amber-200">
                     <span className="text-[11px] font-bold text-slate-700">
                       Sandbox OTP Code:{' '}
                       <strong className="text-sm font-black tracking-widest text-brand-700">
@@ -430,7 +430,7 @@ export const Login = () => {
                     <button
                       type="button"
                       onClick={handleFillSandboxOtp}
-                      className="px-2.5 py-1 bg-brand-600 hover:bg-brand-700 text-white rounded-lg text-[10px] font-bold"
+                      className="px-2.5 py-1 bg-brand-600 hover:bg-brand-700 text-white rounded-lg text-[10px] font-bold shrink-0"
                     >
                       Auto-Fill Code
                     </button>
@@ -439,7 +439,7 @@ export const Login = () => {
               </div>
 
               <form onSubmit={handleVerifyOtpSubmit} className="space-y-5">
-                <div className="flex items-center justify-between gap-2 sm:gap-3">
+                <div className="flex items-center justify-between gap-1.5 sm:gap-3">
                   {otpDigits.map((digit, idx) => (
                     <input
                       key={idx}
@@ -450,12 +450,12 @@ export const Login = () => {
                       value={digit}
                       onChange={(e) => handleOtpDigitChange(idx, e.target.value)}
                       onKeyDown={(e) => handleOtpKeyDown(idx, e)}
-                      className="w-11 h-12 sm:w-12 sm:h-14 text-center text-lg font-extrabold bg-slate-50 border-2 border-slate-200 focus:border-brand-600 focus:bg-white rounded-xl outline-none transition-all"
+                      className="w-10 h-11 sm:w-12 sm:h-14 flex-1 max-w-[3rem] text-center text-base sm:text-lg font-extrabold bg-slate-50 border-2 border-slate-200 focus:border-brand-600 focus:bg-white rounded-xl outline-none transition-all"
                     />
                   ))}
                 </div>
 
-                <div className="flex items-center justify-between text-xs text-slate-500">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
                   <span>
                     Code expires in{' '}
                     <strong className={secondsLeft < 60 ? 'text-red-600' : 'text-slate-800'}>
@@ -583,7 +583,7 @@ export const Login = () => {
               </div>
 
               <form onSubmit={handleResetSubmit} className="space-y-4">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center justify-between gap-1.5 sm:gap-2">
                   {otpDigits.map((digit, idx) => (
                     <input
                       key={idx}
@@ -594,7 +594,7 @@ export const Login = () => {
                       value={digit}
                       onChange={(e) => handleOtpDigitChange(idx, e.target.value)}
                       onKeyDown={(e) => handleOtpKeyDown(idx, e)}
-                      className="w-11 h-12 text-center text-lg font-extrabold bg-slate-50 border-2 border-slate-200 focus:border-brand-600 rounded-xl outline-none"
+                      className="w-10 h-11 sm:w-11 sm:h-12 flex-1 max-w-[2.75rem] text-center text-base sm:text-lg font-extrabold bg-slate-50 border-2 border-slate-200 focus:border-brand-600 rounded-xl outline-none"
                     />
                   ))}
                 </div>

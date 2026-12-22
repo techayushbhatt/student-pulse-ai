@@ -42,8 +42,8 @@ export const Sidebar = () => {
     : baseNavItems;
   return (
     <>
-      {/* Desktop Sidebar */}
-      <aside className="hidden md:flex flex-col w-64 bg-white border-r border-slate-200 shrink-0 min-h-[calc(100vh-4rem)] p-4">
+      {/* Desktop / Tablet Sidebar */}
+      <aside className="hidden md:flex flex-col w-56 lg:w-64 bg-white border-r border-slate-200 shrink-0 min-h-[calc(100vh-4rem)] p-3 lg:p-4">
         <div className="space-y-1 flex-1">
           <p className="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
             StudentPulse Modules
@@ -89,7 +89,7 @@ export const Sidebar = () => {
       </aside>
 
       {/* Mobile Scrollable Bottom Navigation Bar */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-slate-200 px-2 py-1.5 flex items-center gap-2 overflow-x-auto shadow-lg">
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 py-1.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar shadow-lg">
         {navItems.map((item) => {
           const Icon = item.icon;
           return (
@@ -97,7 +97,7 @@ export const Sidebar = () => {
               key={item.path}
               to={item.path}
               className={({ isActive }) =>
-                `flex flex-col items-center gap-0.5 px-2.5 py-1 rounded-lg text-[10px] font-semibold transition-colors shrink-0 ${
+                `flex flex-col items-center justify-center gap-0.5 px-2.5 py-1.5 min-w-[54px] rounded-lg text-[10px] font-semibold transition-colors shrink-0 ${
                   isActive ? 'text-brand-600 bg-brand-50' : 'text-slate-500'
                 }`
               }

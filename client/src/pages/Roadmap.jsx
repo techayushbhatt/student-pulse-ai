@@ -159,24 +159,24 @@ export const Roadmap = () => {
         </div>
 
         {/* Tab Switcher */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-1.5 inline-flex gap-1.5 shadow-sm">
+        <div className="bg-white rounded-2xl border border-slate-200 p-1.5 flex flex-wrap sm:inline-flex gap-1.5 shadow-sm w-full md:w-auto">
           <button
             onClick={() => setActiveTab('roadmap')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+            className={`flex-1 sm:flex-initial px-3 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
               activeTab === 'roadmap' ? 'bg-brand-600 text-white' : 'text-slate-600 hover:bg-slate-100'
             }`}
           >
-            <Map className="w-3.5 h-3.5" />
-            My Career Roadmap
+            <Map className="w-3.5 h-3.5 shrink-0" />
+            <span>My Career Roadmap</span>
           </button>
           <button
             onClick={() => setActiveTab('courses')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+            className={`flex-1 sm:flex-initial px-3 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
               activeTab === 'courses' ? 'bg-accent-600 text-white' : 'text-slate-600 hover:bg-slate-100'
             }`}
           >
-            <GraduationCap className="w-3.5 h-3.5" />
-            YouTube & Course Library
+            <GraduationCap className="w-3.5 h-3.5 shrink-0" />
+            <span>YouTube & Course Library</span>
           </button>
         </div>
       </div>

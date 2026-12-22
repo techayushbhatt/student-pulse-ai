@@ -3,6 +3,11 @@
 @tailwind utilities;
 
 @layer base {
+  html,
+  body {
+    overflow-x: hidden;
+  }
+
   body {
     @apply bg-slate-50 text-slate-800 antialiased font-['Plus_Jakarta_Sans',sans-serif];
   }
@@ -10,6 +15,15 @@
   code, pre {
     font-family: 'JetBrains Mono', monospace;
   }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 /* Custom scrollbars */

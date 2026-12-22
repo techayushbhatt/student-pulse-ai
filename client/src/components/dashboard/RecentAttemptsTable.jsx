@@ -19,7 +19,7 @@ export const RecentAttemptsTable = ({ attempts = [] }) => {
 
   return (
     <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
-      <div className="flex items-center justify-between mb-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
         <div>
           <h3 className="text-sm font-bold text-slate-800 flex items-center gap-1.5">
             <History className="w-4 h-4 text-brand-600" />
@@ -33,7 +33,7 @@ export const RecentAttemptsTable = ({ attempts = [] }) => {
       </div>
 
       <div className="overflow-x-auto">
-        <table className="w-full text-left border-collapse">
+        <table className="w-full min-w-[480px] text-left border-collapse">
           <thead>
             <tr className="border-b border-slate-100 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
               <th className="py-2.5 px-3">Skill</th>

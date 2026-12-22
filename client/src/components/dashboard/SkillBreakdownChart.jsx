@@ -16,7 +16,7 @@ export const SkillBreakdownChart = ({ gaps = [], targetCareerTitle = '' }) => {
 
   return (
     <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
-      <div className="flex items-center justify-between mb-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
         <div>
           <h3 className="text-sm font-bold text-slate-800 flex items-center gap-1.5">
             <Award className="w-4 h-4 text-accent-600" />
@@ -57,7 +57,7 @@ export const SkillBreakdownChart = ({ gaps = [], targetCareerTitle = '' }) => {
 
           return (
             <div key={gap.skillName} className="p-2.5 rounded-xl hover:bg-slate-50 border border-transparent hover:border-slate-100 transition-colors">
-              <div className="flex items-center justify-between text-xs font-semibold mb-1">
+              <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs font-semibold mb-1.5">
                 <div className="flex items-center gap-2">
                   <span className="text-slate-800 font-bold">{gap.skillName}</span>
                   {statusBadge}
