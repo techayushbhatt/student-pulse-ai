@@ -11,9 +11,9 @@
 | Student Name | Registration / Roll No | Role |
 | :--- | :--- | :--- |
 | **Broja kishor** | `2628mca0247` | Full-Stack & UI/UX Design |
-| **Harsh Shukla** | `2628mca0141` | Backend Architecture & Database Design |
-| **Ayush Bhatt** | `2628mca0093` | AI/ML Service & RAG Knowledge Base |
-| **Harsh Kumar Singh** | `2628mca0250` | Quality Assurance & Assessment Engineering |
+| **Harsh Shukla** | `2628mca0141` | Quality Assurance & Assessment Engineering |
+| **Ayush Bhatt** | `2628mca0093` | Backend Architecture & Database Design |
+| **Harsh Kumar Singh** | `2628mca0250` | AI/ML Service & RAG Knowledge Base |
 
 ---
 
